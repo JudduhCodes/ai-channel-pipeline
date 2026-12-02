@@ -1,0 +1,48 @@
+"""Command line entry point.
+
+    python -m pipeline topics                  # step 1: propose and rank topics
+    python -m pipeline research "Title" ...    # step 2: build a sourced research pack
+    python -m pipeline script runs/<folder>    # step 3: draft the narration script
+"""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+from . import steps
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(prog="pipeline", description="AI channel production pipeline")
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    t = sub.add_parser("topics", help="Step 1: search recent AI news and propose ranked topics")
+    t.add_argument("--count", type=int, default=5)
+    t.add_argument("--days", type=int, default=14, help="How far back to look")
+
+    r = sub.add_parser("research", help="Step 2: build a sourced research pack for one topic")
+    r.add_argument("title")
+    r.add_argument("--lane", default="")
+    r.add_argument("--claim", default="", help="The core claim or question the video answers")
+    r.add_argument("--notes", default="", help="Your angle or anything the research should cover")
+
+    s = sub.add_parser("script", help="Step 3: draft the narration script from a research pack")
+    s.add_argument("run", type=Path, help="The run folder that holds research.md")
+    s.add_argument("--framing", default="", help="Framing device, e.g. 'five curves'")
+    s.add_argument("--angle", default="", help="Your take, which the script should argue")
+
+    a = p.parse_args()
+    if a.cmd == "topics":
+        out = steps.propose_topics(a.count, a.days)
+        print(f"Topics written to {out}/topics.md")
+    elif a.cmd == "research":
+        run = steps.research(a.title, a.lane, a.claim, a.notes)
+        print(f"Research pack written to {run}/research.md. Check the key facts before scripting.")
+    elif a.cmd == "script":
+        path = steps.draft_script(a.run, a.framing, a.angle)
+        print(f"Script draft written to {path}. Rewrite the take before voicing it.")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,3 +1,60 @@
 # AI channel pipeline
 
 Production pipeline for a faceless, long-form YouTube channel about AI.
+
+**Channel promise:** What AI is changing, and what it means for you, shown with evidence.
+
+Every step writes a Markdown file you read and edit before running the next step. Nothing is published without your review.
+
+## Steps
+
+| # | Step | Status | Your part |
+|---|---|---|---|
+| 1 | Topic ideas: search recent AI news, propose and rank 5 topics | Built | Pick one (5 min) |
+| 2 | Research pack: primary sources, key facts, quotes, chart data | Built | Check key numbers (30 min) |
+| 3 | Script draft in the six-part formula | Built | Rewrite the take (60 min) |
+| 4 | Voice: ElevenLabs narration | Next | None |
+| 5 | Visuals and edit: charts from data, stock footage, assembly | Planned | None |
+| 6 | Watch-through | Manual | 20 to 30 min |
+| 7 | Title, thumbnail, scheduled upload via YouTube API | Planned | Pick title (10 min) |
+| 8 | Shorts cut from the finished video | Planned | None |
+
+## Setup
+
+1. Install Python 3.10 or newer.
+2. In this folder:
+   ```bash
+   python -m venv .venv
+   source .venv/bin/activate        # Windows: .venv\Scripts\activate
+   pip install -r requirements.txt
+   ```
+3. Copy `.env.example` to `.env` and paste your Anthropic API key after `ANTHROPIC_API_KEY=`. Get a key at console.anthropic.com. `.env` is ignored by git, so the key never gets committed. Never paste keys into chat.
+
+## Running it
+
+```bash
+# Step 1: topic ideas -> runs/topics-<date>/topics.md
+python -m pipeline topics
+
+# Step 2: research pack for the topic you picked -> runs/<date>-<title>/research.md
+python -m pipeline research "Why 2027 Could Change Every Office Job" \
+  --lane "AI and work" \
+  --claim "Which kinds of office work AI can already do end to end" \
+  --notes "Focus on what a normal office worker should expect next year"
+
+# Step 3: script draft -> runs/<date>-<title>/script.md
+python -m pipeline script runs/2026-12-02-why-2027-could-change-every-office-job \
+  --framing "a ladder of jobs, from easiest to check to hardest" \
+  --angle "Jobs with an answer key go first; judgment work gets more valuable"
+```
+
+## How it works
+
+- `config/channel.yaml`: promise, lanes, video length and the guardrails every step follows. Edit it to steer the channel.
+- `prompts/`: the instructions for each step. Edit them to change tone or structure.
+- `pipeline/llm.py`: calls Claude Opus 5.5 with web search and web fetch for research, streaming for long outputs, and automatic fallback if a request is declined.
+- `runs/`: one folder per video. Not committed to git.
+
+## Cost
+
+Roughly a few dollars per video for steps 1 to 3 at current Claude prices (Opus 5.5: $4 per million input tokens, $20 per million output tokens), plus web search fees. This is an estimate; check your usage in the Anthropic console after the first run.

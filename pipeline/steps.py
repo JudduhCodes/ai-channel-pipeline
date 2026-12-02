@@ -1,0 +1,95 @@
+"""Pipeline steps 1-3: topic ideas, research pack, script draft.
+
+Each step writes Markdown you can read and edit before running the next one.
+Later steps (voice, visuals, assembly, upload) will be added in their own modules.
+"""
+
+from __future__ import annotations
+
+import json
+from datetime import date
+from pathlib import Path
+
+from pydantic import BaseModel
+
+from . import config, llm
+
+
+def _fill(template: str, **values) -> str:
+    # Plain replacement, so braces inside research text can't break formatting.
+    for key, value in values.items():
+        template = template.replace("{" + key + "}", str(value))
+    return template
+
+
+# ---------- Step 1: topic ideas ----------
+
+class Topic(BaseModel):
+    title: str
+    lane: str
+    stakes: str
+    claim: str
+    framing: str
+    sources: list[str]
+    why_now: str
+
+
+class TopicList(BaseModel):
+    topics: list[Topic]
+
+
+def propose_topics(count: int = 5, days: int = 14) -> Path:
+    system = _fill(config.prompt("topics"), channel=config.channel_brief(), count=count, days=days)
+    notes = llm.write(system, f"Today is {date.today().isoformat()}. Find and rank {count} topics.",
+                      web=True, effort="high")
+    topics = llm.extract(
+        TopicList,
+        "Extract the proposed video topics, in the ranked order given, keeping URLs exactly as written.",
+        notes,
+    )
+    out = config.RUNS / f"topics-{date.today().isoformat()}"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "topics.md").write_text(notes)
+    (out / "topics.json").write_text(json.dumps(topics.model_dump(), indent=2))
+    return out
+
+
+# ---------- Step 2: research pack ----------
+
+def research(title: str, lane: str = "", claim: str = "", notes: str = "") -> Path:
+    system = _fill(
+        config.prompt("research"),
+        channel=config.channel_brief(),
+        title=title, lane=lane or "pick the best fit",
+        claim=claim or "work it out from the title", notes=notes or "none",
+    )
+    pack = llm.write(system, f"Today is {date.today().isoformat()}. Build the research pack.",
+                     web=True, effort="high")
+    run = config.new_run_dir(title)
+    (run / "brief.json").write_text(json.dumps(
+        {"title": title, "lane": lane, "claim": claim, "notes": notes}, indent=2))
+    (run / "research.md").write_text(pack)
+    return run
+
+
+# ---------- Step 3: script draft ----------
+
+def draft_script(run: Path, framing: str = "", angle: str = "") -> Path:
+    brief = json.loads((run / "brief.json").read_text())
+    pack = (run / "research.md").read_text()
+    fmt = config.channel()["format"]
+    minutes = sum(fmt["target_minutes"]) // 2
+    wpm = fmt["words_per_minute"]
+    system = _fill(
+        config.prompt("script"),
+        channel=config.channel_brief(),
+        words=minutes * wpm, minutes=minutes, wpm=wpm,
+        title=brief["title"],
+        framing=framing or "propose the strongest one and use it throughout",
+        angle=angle or brief.get("notes") or "none",
+        research=pack,
+    )
+    script = llm.write(system, "Write the full script now.", effort="high")
+    path = run / "script.md"
+    path.write_text(script)
+    return path

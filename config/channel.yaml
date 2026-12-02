@@ -1,0 +1,33 @@
+# Channel settings every pipeline step reads. Edit freely.
+
+name: "TBD"  # channel name not chosen yet
+
+promise: "What AI is changing, and what it means for you, shown with evidence."
+
+lanes:
+  - id: ai-and-work
+    label: "AI and work"
+    description: "Which jobs and tasks AI is taking on, and what that means for people who do them."
+  - id: ai-everyday-life
+    label: "AI in everyday life"
+    description: "What changes for a normal person: health, money, school, shopping, home."
+  - id: ai-race
+    label: "The AI race"
+    description: "Who is winning between labs, chipmakers and countries, and why it matters to the viewer."
+
+format:
+  target_minutes: [12, 15]
+  words_per_minute: 150        # narration pace used to size scripts
+  chapter_minutes: [2, 3]
+  narration: "AI voice"
+
+# Rules the script step must follow (from YouTube's monetization policies).
+guardrails:
+  - "Never give personalized financial, health or legal advice, and never tell viewers what to buy or sell."
+  - "Every factual claim needs a source in the research pack."
+  - "Add real analysis and an argument; never just read out news or other people's text."
+  - "Keep any quoted interview clip short and follow it with our own analysis."
+
+# Topics or framings to avoid because the reference channel (Worth Knowing) owns them.
+avoid:
+  - "Chips, fabs, data center power and hardware supply chains as the main subject"
