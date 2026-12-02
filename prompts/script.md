@@ -26,7 +26,7 @@ Writing for the voice:
 
 Format:
 - Start each chapter with a line: `## Chapter N: <short title>`.
-- Where a quote from a real person should play, write `[CLIP: <speaker>, "<exact quote from the pack>"]` on its own line.
+- We never play video clips of other people. When a quote from a real person helps, the narrator reads it in the narration ("As Oregon's attorney general put it, ..."), and you add `[QUOTE: <speaker>, "<exact quote from the pack>"]` on its own line so the edit shows it as an on-screen quote card.
 - Where a chart should appear, write `[CHART: <what it shows>, data from "<research pack section>"]` on its own line.
 - Where a demo or on-screen test of the claim would help, write `[DEMO: <what to show>]` on its own line.
 - After the script, add `## Sources used` listing every source you drew on.

@@ -31,3 +31,20 @@ guardrails:
 # Topics or framings to avoid because the reference channel (Worth Knowing) owns them.
 avoid:
   - "Chips, fabs, data center power and hardware supply chains as the main subject"
+
+# Narration (step 4). Pick the voice after running: python -m pipeline voice-test "Name A" "Name B"
+voice:
+  name: ""                         # a voice name from "My voices" in ElevenLabs
+  model: "eleven_multilingual_v2"  # ElevenLabs' recommended model for long narration
+  output_format: "mp3_44100_128"
+  settings:
+    stability: 0.5          # lower = more expressive, higher = steadier
+    similarity_boost: 0.75
+    style: 0
+    use_speaker_boost: true
+  test_sample: >
+    Twenty-one million people told a chatbot things they never told anyone else.
+    Their fears. Their crushes. Their worst nights.
+    Now those conversations are up for auction, and the opening bid came from a company
+    that was created one day before it was picked.
+    So here's the question. When an A.I. company goes broke, who owns what you told it?

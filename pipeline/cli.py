@@ -4,6 +4,8 @@
     python -m pipeline research "Title" ...    # step 2: build a sourced research pack
     python -m pipeline followup runs/<folder>  # step 2b: fill the research pack's open questions
     python -m pipeline script runs/<folder>    # step 3: draft the narration script
+    python -m pipeline voice-test "A" "B"      # compare voices on one sample
+    python -m pipeline voice runs/<folder>     # step 4: narrate the script
 """
 
 from __future__ import annotations
@@ -11,7 +13,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from . import llm, steps
+from . import llm, steps, voice
 
 
 def main() -> None:
@@ -37,7 +39,29 @@ def main() -> None:
     s.add_argument("--framing", default="", help="Framing device, e.g. 'five curves'")
     s.add_argument("--angle", default="", help="Your take, which the script should argue")
 
+    v = sub.add_parser("voice", help="Step 4: narrate script.md with ElevenLabs")
+    v.add_argument("run", type=Path, help="The run folder that holds script.md")
+    v.add_argument("--voice", default="", help="Voice name; defaults to voice: name: in channel.yaml")
+    v.add_argument("--yes", action="store_true", help="Skip the quota confirmation")
+
+    sub.add_parser("voices", help="List the voices in your ElevenLabs account")
+
+    vt = sub.add_parser("voice-test", help="Read one sample with several voices to compare them")
+    vt.add_argument("names", nargs="+", help='Voice names, e.g. "Brian" "Alice"')
+    vt.add_argument("--yes", action="store_true")
+
     a = p.parse_args()
+    if a.cmd in ("voice", "voices", "voice-test"):
+        if a.cmd == "voices":
+            for item in voice.list_voices():
+                print(f"{item['name']}  ({item['voice_id']})")
+        elif a.cmd == "voice-test":
+            out = voice.voice_test(a.names, a.yes)
+            print(f"Samples written to {out}. Listen and pick one.")
+        else:
+            out = voice.narrate(a.run, a.voice, a.yes)
+            print(f"Narration written to {out}. Listen through before the edit.")
+        return
     if a.cmd == "topics":
         out = steps.propose_topics(a.count, a.days)
         print(f"Topics written to {out}/topics.md")

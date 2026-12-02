@@ -14,7 +14,7 @@ Every step writes a Markdown file you read and edit before running the next step
 | 2 | Research pack: primary sources, key facts, quotes, chart data | Built | Check key numbers (30 min) |
 | 2b | Follow-up: search only for the research pack's open questions, append answers | Built | Check the Answers and Corrections (10 min) |
 | 3 | Script draft in the six-part formula | Built | Rewrite the take (60 min) |
-| 4 | Voice: ElevenLabs narration | Next | None |
+| 4 | Voice: ElevenLabs narration, one file per chapter plus the full track | Built | Listen through (15 min) |
 | 5 | Visuals and edit: charts from data, stock footage, assembly | Planned | None |
 | 6 | Watch-through | Manual | 20 to 30 min |
 | 7 | Title, thumbnail, scheduled upload via YouTube API | Planned | Pick title (10 min) |
@@ -52,6 +52,18 @@ python -m pipeline script runs/2026-12-02-why-2027-could-change-every-office-job
   --framing "a ladder of jobs, from easiest to check to hardest" \
   --angle "Jobs with an answer key go first; judgment work gets more valuable"
 ```
+
+### Voice (step 4)
+
+Add `ELEVENLABS_API_KEY=` to `.env`, then:
+
+```bash
+python -m pipeline voices                        # the voices in your account
+python -m pipeline voice-test "Brian" "Alice"    # same sample in each voice -> runs/voice-tests/
+python -m pipeline voice runs/<folder>           # narrate script.md -> runs/<folder>/narration/
+```
+
+Set the chosen voice under `voice: name:` in `config/channel.yaml`. Every voice command shows how much of your monthly ElevenLabs quota it will use and asks before sending anything.
 
 ## How it works
 
