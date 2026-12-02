@@ -52,6 +52,10 @@ def _raise(r: requests.Response) -> None:
         detail = r.json().get("detail", r.text)
     except ValueError:
         detail = r.text
+    if r.status_code == 401 and "permission" in str(detail).lower():
+        raise SystemExit(
+            "Your ElevenLabs key works but is missing a permission. In ElevenLabs, edit the key under "
+            f"API Keys and turn on Text to Speech (access) and Voices (read). Details: {detail}")
     if r.status_code == 401:
         raise SystemExit(f"ElevenLabs rejected the API key. Check .env. ({detail})")
     raise SystemExit(f"ElevenLabs error {r.status_code}: {detail}")
