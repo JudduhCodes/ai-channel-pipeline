@@ -39,9 +39,11 @@ class TopicList(BaseModel):
 
 
 def propose_topics(count: int = 5, days: int = 14) -> Path:
+    llm._say("Finding topic ideas. This takes about 3 to 8 minutes.")
     system = _fill(config.prompt("topics"), channel=config.channel_brief(), count=count, days=days)
     notes = llm.write(system, f"Today is {date.today().isoformat()}. Find and rank {count} topics.",
                       web=True, effort="high")
+    llm._say("  Organizing the results...")
     topics = llm.extract(
         TopicList,
         "Extract the proposed video topics, in the ranked order given, keeping URLs exactly as written.",
@@ -57,6 +59,7 @@ def propose_topics(count: int = 5, days: int = 14) -> Path:
 # ---------- Step 2: research pack ----------
 
 def research(title: str, lane: str = "", claim: str = "", notes: str = "") -> Path:
+    llm._say("Building the research pack. This takes about 5 to 10 minutes.")
     system = _fill(
         config.prompt("research"),
         channel=config.channel_brief(),
@@ -89,6 +92,7 @@ def draft_script(run: Path, framing: str = "", angle: str = "") -> Path:
         angle=angle or brief.get("notes") or "none",
         research=pack,
     )
+    llm._say("Writing the script. This takes about 3 to 6 minutes.")
     script = llm.write(system, "Write the full script now.", effort="high")
     path = run / "script.md"
     path.write_text(script)

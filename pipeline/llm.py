@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import sys
 from typing import TypeVar
 
 import anthropic
@@ -48,6 +49,30 @@ def _check(message) -> None:
         raise RuntimeError("Output hit max_tokens; raise the limit or narrow the request.")
 
 
+def _say(text: str) -> None:
+    print(text, file=sys.stderr, flush=True)
+
+
+def _show_progress(stream) -> None:
+    """Print a line as Claude starts each stage, so a long run never looks frozen."""
+    last = None
+    for event in stream:
+        if event.type != "content_block_start":
+            continue
+        block = event.content_block
+        if block.type == "server_tool_use":
+            label = "Searching the web..." if block.name == "web_search" else "Reading a page..."
+        elif block.type == "thinking":
+            label = "Thinking..."
+        elif block.type == "text":
+            label = "Writing..."
+        else:
+            continue
+        if label != last or block.type == "server_tool_use":
+            _say("  " + label)
+        last = label
+
+
 def write(system: str, user: str, *, effort: str = "high", web: bool = False,
           max_tokens: int = 64000) -> str:
     """Run one task and return the text. With web=True, Claude can search and read pages."""
@@ -64,6 +89,7 @@ def write(system: str, user: str, *, effort: str = "high", web: bool = False,
             betas=[FALLBACK_BETA],
             fallbacks="default",
         ) as stream:
+            _show_progress(stream)
             message = stream.get_final_message()
         if message.stop_reason == "pause_turn":
             # A long server-side tool turn paused; send it back so the server continues.
