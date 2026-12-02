@@ -34,7 +34,7 @@ avoid:
 
 # Narration (step 4). Pick the voice after running: python -m pipeline voice-test "Name A" "Name B"
 voice:
-  name: ""                         # a voice name from "My voices" in ElevenLabs
+  name: "Dean"                     # chosen by JD, Dec 2 2026 (Dean - clear, patient, engaging)
   model: "eleven_multilingual_v2"  # ElevenLabs' recommended model for long narration
   output_format: "mp3_44100_128"
   settings:
