@@ -75,6 +75,28 @@ def research(title: str, lane: str = "", claim: str = "", notes: str = "") -> Pa
     return run
 
 
+# ---------- Step 2b: follow-up on open questions ----------
+
+def followup(run: Path, focus: str = "") -> Path:
+    """Search only for the pack's open questions and append the answers to research.md."""
+    llm._say("Following up on the open questions. This takes about 3 to 6 minutes.")
+    brief = json.loads((run / "brief.json").read_text(encoding="utf-8"))
+    path = run / "research.md"
+    pack = path.read_text(encoding="utf-8")
+    today = date.today().isoformat()
+    system = _fill(
+        config.prompt("followup"),
+        channel=config.channel_brief(),
+        title=brief["title"], focus=focus or "the questions that could make the video wrong",
+        today=today, research=pack,
+    )
+    notes = llm.write(system, f"Today is {today}. Fill the gaps.",
+                      web=llm.web_tools(searches=12, pages=8, page_tokens=12000), effort="high")
+    (run / f"followup-{today}.md").write_text(notes, encoding="utf-8")
+    path.write_text(pack.rstrip() + "\n\n---\n\n" + notes.strip() + "\n", encoding="utf-8")
+    return path
+
+
 # ---------- Step 3: script draft ----------
 
 def draft_script(run: Path, framing: str = "", angle: str = "") -> Path:

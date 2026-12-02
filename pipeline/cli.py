@@ -2,6 +2,7 @@
 
     python -m pipeline topics                  # step 1: propose and rank topics
     python -m pipeline research "Title" ...    # step 2: build a sourced research pack
+    python -m pipeline followup runs/<folder>  # step 2b: fill the research pack's open questions
     python -m pipeline script runs/<folder>    # step 3: draft the narration script
 """
 
@@ -27,6 +28,10 @@ def main() -> None:
     r.add_argument("--claim", default="", help="The core claim or question the video answers")
     r.add_argument("--notes", default="", help="Your angle or anything the research should cover")
 
+    f = sub.add_parser("followup", help="Step 2b: search only for the research pack's open questions")
+    f.add_argument("run", type=Path, help="The run folder that holds research.md")
+    f.add_argument("--focus", default="", help="Which questions matter most, e.g. 'the auction result and the privacy policy'")
+
     s = sub.add_parser("script", help="Step 3: draft the narration script from a research pack")
     s.add_argument("run", type=Path, help="The run folder that holds research.md")
     s.add_argument("--framing", default="", help="Framing device, e.g. 'five curves'")
@@ -39,6 +44,9 @@ def main() -> None:
     elif a.cmd == "research":
         run = steps.research(a.title, a.lane, a.claim, a.notes)
         print(f"Research pack written to {run}/research.md. Check the key facts before scripting.")
+    elif a.cmd == "followup":
+        path = steps.followup(a.run, a.focus)
+        print(f"Follow-up added to the end of {path}. Check the Answers and Corrections sections.")
     elif a.cmd == "script":
         path = steps.draft_script(a.run, a.framing, a.angle)
         print(f"Script draft written to {path}. Rewrite the take before voicing it.")

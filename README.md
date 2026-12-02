@@ -12,6 +12,7 @@ Every step writes a Markdown file you read and edit before running the next step
 |---|---|---|---|
 | 1 | Topic ideas: search recent AI news, propose and rank 5 topics | Built | Pick one (5 min) |
 | 2 | Research pack: primary sources, key facts, quotes, chart data | Built | Check key numbers (30 min) |
+| 2b | Follow-up: search only for the research pack's open questions, append answers | Built | Check the Answers and Corrections (10 min) |
 | 3 | Script draft in the six-part formula | Built | Rewrite the take (60 min) |
 | 4 | Voice: ElevenLabs narration | Next | None |
 | 5 | Visuals and edit: charts from data, stock footage, assembly | Planned | None |
@@ -41,6 +42,10 @@ python -m pipeline research "Why 2027 Could Change Every Office Job" \
   --lane "AI and work" \
   --claim "Which kinds of office work AI can already do end to end" \
   --notes "Focus on what a normal office worker should expect next year"
+
+# Step 2b: fill the open questions -> appended to research.md (also saved as followup-<date>.md)
+python -m pipeline followup runs/2026-12-02-why-2027-could-change-every-office-job \
+  --focus "the latest court ruling and the exact policy wording"
 
 # Step 3: script draft -> runs/<date>-<title>/script.md
 python -m pipeline script runs/2026-12-02-why-2027-could-change-every-office-job \
