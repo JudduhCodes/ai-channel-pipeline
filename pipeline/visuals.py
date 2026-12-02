@@ -18,7 +18,7 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel
 
-from . import config, llm
+from . import broll, config, llm
 from .llm import _say
 from .voice import parse_script
 
@@ -200,12 +200,18 @@ def _ensure_node_modules() -> None:
     subprocess.run([npm, "install", "--no-audit", "--no-fund"], cwd=VIDEO_PROJECT, check=True)
 
 
-def render(run: Path, draft: bool = False, plan_only: bool = False, browser: str = "") -> Path:
+def render(run: Path, draft: bool = False, plan_only: bool = False, browser: str = "",
+           footage: bool = True) -> Path:
     _say("Planning the visuals...")
     plan = build_plan(run)
     out_dir = run / "video"
     public = out_dir / "public"
     public.mkdir(parents=True, exist_ok=True)
+    plan["broll"] = []
+    if footage and broll.available():
+        broll.add_broll(plan, public)
+    elif footage:
+        _say("  No PEXELS_API_KEY in .env, so no stock footage this time (free key at pexels.com/api).")
     shutil.copyfile(run / "narration" / "narration.mp3", public / "narration.mp3")
     scenes = out_dir / "scenes.json"
     scenes.write_text(json.dumps(plan, indent=2), encoding="utf-8")
@@ -213,7 +219,8 @@ def render(run: Path, draft: bool = False, plan_only: bool = False, browser: str
     for o in plan["overlays"]:
         kinds[o["kind"]] = kinds.get(o["kind"], 0) + 1
     _say(f"  {len(plan['captions'])} captions, {len(plan['chapters'])} chapters, "
-         + ", ".join(f"{v} {k}s" for k, v in kinds.items()) + f", {plan['duration'] / 60:.1f} minutes")
+         + ", ".join(f"{v} {k}s" for k, v in kinds.items())
+         + f", {len(plan['broll'])} footage clips, {plan['duration'] / 60:.1f} minutes")
     if plan_only:
         return scenes
 

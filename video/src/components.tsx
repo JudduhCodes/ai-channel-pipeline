@@ -1,5 +1,5 @@
 import React from "react";
-import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig, Easing } from "remotion";
+import { AbsoluteFill, Easing, interpolate, OffthreadVideo, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { fontFamily, theme } from "./theme";
 import type { Caption, ChartSpec } from "./types";
 
@@ -277,3 +277,18 @@ export const DemoCard: React.FC<{ text: string; frames: number }> = ({ text, fra
     </div>
   </Panel>
 );
+
+// Stock footage behind the narration: muted, slowly zooming, darkened so captions stay readable.
+export const Footage: React.FC<{ src: string; frames: number }> = ({ src, frames }) => {
+  const frame = useCurrentFrame();
+  const op = useInOut(frames, 10);
+  const zoom = interpolate(frame, [0, frames], [1.0, 1.08]);
+  return (
+    <AbsoluteFill style={{ opacity: op }}>
+      <AbsoluteFill style={{ transform: `scale(${zoom})` }}>
+        <OffthreadVideo src={staticFile(src)} muted style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+      </AbsoluteFill>
+      <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(11,18,32,0.55), rgba(11,18,32,0.78))" }} />
+    </AbsoluteFill>
+  );
+};

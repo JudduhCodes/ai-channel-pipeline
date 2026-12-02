@@ -1,0 +1,117 @@
+"""Stock footage behind the narration, from Pexels (free to use, no attribution required).
+
+Called by the visuals step. Needs PEXELS_API_KEY in .env (free key at pexels.com/api).
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+
+import requests
+from pydantic import BaseModel
+
+from . import config, llm
+from .llm import _say
+
+API = "https://api.pexels.com/videos/search"
+MIN_SEGMENT = 3.5   # seconds; shorter gaps keep the plain background
+MAX_SEGMENT = 8.0   # cut to a new shot at least this often
+
+
+class Pick(BaseModel):
+    segment: int
+    query: str
+
+
+class Picks(BaseModel):
+    picks: list[Pick]
+
+
+def available() -> bool:
+    return bool(os.environ.get("PEXELS_API_KEY", "").strip())
+
+
+def segments(captions: list[dict], busy: list[tuple[float, float]]) -> list[dict]:
+    """Group captions into stretches of 3.5 to 8 seconds that have no chart, quote or card on screen."""
+    def free(c):
+        return all(c["end"] <= a or c["start"] >= b for a, b in busy)
+
+    out, current = [], None
+    for c in captions:
+        if not free(c):
+            current = None
+            continue
+        if current and c["start"] - current["end"] < 0.3 and c["end"] - current["start"] <= MAX_SEGMENT:
+            current["end"] = c["end"]
+            current["text"] += " " + c["text"]
+        else:
+            current = {"start": c["start"], "end": c["end"], "text": c["text"]}
+            out.append(current)
+    return [s for s in out if s["end"] - s["start"] >= MIN_SEGMENT]
+
+
+def _search(query: str, need: float, used: set[int]) -> dict | None:
+    r = requests.get(API, headers={"Authorization": os.environ["PEXELS_API_KEY"].strip()},
+                     params={"query": query, "orientation": "landscape", "size": "medium", "per_page": 15},
+                     timeout=30)
+    if r.status_code in (401, 403):
+        raise SystemExit("Pexels rejected the API key. Check PEXELS_API_KEY in .env.")
+    r.raise_for_status()
+    for v in r.json().get("videos", []):
+        if v["id"] in used or v.get("duration", 0) < need:
+            continue
+        files = [f for f in v.get("video_files", [])
+                 if f.get("file_type") == "video/mp4" and f.get("width") and 1280 <= f["width"] <= 1920]
+        if not files:
+            continue
+        best = max(files, key=lambda f: f["width"])
+        return {"id": v["id"], "link": best["link"], "page": v.get("url", ""),
+                "author": (v.get("user") or {}).get("name", "")}
+    return None
+
+
+def add_broll(plan: dict, public: Path) -> None:
+    """Fill quiet stretches of the plan with footage. Downloads into public/broll/."""
+    busy = [(o["start"], o["end"]) for o in plan["overlays"]]
+    busy += [(c["start"], c["start"] + 2.5) for c in plan["chapters"] if c["number"] > 0]
+    segs = segments(plan["captions"], busy)
+    if not segs:
+        return
+    _say(f"  Choosing stock footage for {len(segs)} stretches...")
+    listing = "\n".join(f"{i + 1}. {s['text']}" for i, s in enumerate(segs))
+    picks = llm.extract(Picks, config.prompt("broll"), listing).picks
+    query_for = {p.segment - 1: p.query for p in picks}
+
+    folder = public / "broll"
+    folder.mkdir(parents=True, exist_ok=True)
+    cache_file = folder / "cache.json"
+    cache = json.loads(cache_file.read_text(encoding="utf-8")) if cache_file.exists() else {}
+    used: set[int] = set()
+    credits, clips = [], []
+    for i, s in enumerate(segs):
+        q = query_for.get(i)
+        if not q:
+            continue
+        need = s["end"] - s["start"] + 0.5
+        hit = _search(q, need, used)
+        if not hit:
+            continue
+        used.add(hit["id"])
+        name = f"{hit['id']}.mp4"
+        if not (folder / name).exists():
+            _say(f"    {q} -> {name}")
+            with requests.get(hit["link"], stream=True, timeout=120) as r:
+                r.raise_for_status()
+                with open(folder / name, "wb") as f:
+                    for chunk in r.iter_content(1 << 20):
+                        f.write(chunk)
+        cache[q] = hit
+        clips.append({"kind": "broll", "start": round(s["start"], 3), "end": round(s["end"], 3),
+                      "src": f"broll/{name}", "query": q})
+        credits.append(f"{hit['author']} on Pexels: {hit['page']}")
+    cache_file.write_text(json.dumps(cache, indent=2), encoding="utf-8")
+    plan["broll"] = clips
+    (public.parent / "footage-credits.txt").write_text(
+        "Stock footage (Pexels license, credit optional):\n" + "\n".join(credits) + "\n", encoding="utf-8")

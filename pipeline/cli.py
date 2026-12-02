@@ -55,6 +55,7 @@ def main() -> None:
     vis.add_argument("run", type=Path, help="The run folder that holds script.md and narration/")
     vis.add_argument("--draft", action="store_true", help="Quick half-size render to check timing")
     vis.add_argument("--plan", action="store_true", help="Only write video/scenes.json, don't render")
+    vis.add_argument("--no-footage", action="store_true", help="Skip Pexels stock footage")
     vis.add_argument("--browser", default="", help=argparse.SUPPRESS)
 
     a = p.parse_args()
@@ -76,7 +77,7 @@ def main() -> None:
         run = steps.research(a.title, a.lane, a.claim, a.notes)
         print(f"Research pack written to {run}/research.md. Check the key facts before scripting.")
     elif a.cmd == "visuals":
-        out = visuals.render(a.run, a.draft, a.plan, a.browser)
+        out = visuals.render(a.run, a.draft, a.plan, a.browser, footage=not a.no_footage)
         print(f"Done: {out}")
     elif a.cmd == "followup":
         path = steps.followup(a.run, a.focus)

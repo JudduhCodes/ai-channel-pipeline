@@ -1,6 +1,6 @@
 import React from "react";
 import { AbsoluteFill, Audio, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
-import { Background, CaptionText, ChapterCard, ChartCard, DemoCard, QuoteCard } from "./components";
+import { Background, CaptionText, ChapterCard, ChartCard, DemoCard, Footage, QuoteCard } from "./components";
 import type { Scenes } from "./types";
 
 const CHAPTER_CARD_SECONDS = 2.5;
@@ -19,6 +19,15 @@ export const Main: React.FC<Scenes> = (props) => {
     <AbsoluteFill style={{ backgroundColor: "#0B1220" }}>
       <Background />
       {props.audio ? <Audio src={staticFile(props.audio)} /> : null}
+
+      {(props.broll ?? []).map((b, i) => {
+        const frames = Math.max(1, f(b.end) - f(b.start));
+        return (
+          <Sequence key={`b${i}`} from={f(b.start)} durationInFrames={frames} layout="none">
+            <Footage src={b.src} frames={frames} />
+          </Sequence>
+        );
+      })}
 
       {props.overlays.map((o, i) => {
         const frames = Math.max(1, f(o.end) - f(o.start));

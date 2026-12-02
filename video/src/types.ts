@@ -21,6 +21,8 @@ export type Overlay =
   | { kind: "chart"; start: number; end: number; chart: ChartSpec }
   | { kind: "demo"; start: number; end: number; text: string };
 
+export type Broll = { start: number; end: number; src: string; query?: string };
+
 export type Scenes = {
   title: string;
   channel: string;
@@ -29,4 +31,5 @@ export type Scenes = {
   captions: Caption[];
   chapters: Chapter[];
   overlays: Overlay[];
+  broll?: Broll[];
 };
