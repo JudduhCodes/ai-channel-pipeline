@@ -42,7 +42,7 @@ def propose_topics(count: int = 5, days: int = 14) -> Path:
     llm._say("Finding topic ideas. This takes about 3 to 8 minutes.")
     system = _fill(config.prompt("topics"), channel=config.channel_brief(), count=count, days=days)
     notes = llm.write(system, f"Today is {date.today().isoformat()}. Find and rank {count} topics.",
-                      web=True, effort="high")
+                      web=llm.web_tools(searches=8, pages=4, page_tokens=6000), effort="medium")
     llm._say("  Organizing the results...")
     topics = llm.extract(
         TopicList,
@@ -67,7 +67,7 @@ def research(title: str, lane: str = "", claim: str = "", notes: str = "") -> Pa
         claim=claim or "work it out from the title", notes=notes or "none",
     )
     pack = llm.write(system, f"Today is {date.today().isoformat()}. Build the research pack.",
-                     web=True, effort="high")
+                     web=llm.web_tools(searches=12, pages=10, page_tokens=15000), effort="high")
     run = config.new_run_dir(title)
     (run / "brief.json").write_text(json.dumps(
         {"title": title, "lane": lane, "claim": claim, "notes": notes}, indent=2))

@@ -15,11 +15,53 @@ from pydantic import BaseModel
 
 MODEL = "claude-opus-5-5"
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
-WEB_TOOLS = [
-    {"type": "web_search_20260209", "name": "web_search", "max_uses": 15},
-    {"type": "web_fetch_20260209", "name": "web_fetch", "max_uses": 15},
-]
 MAX_CONTINUATIONS = 5
+
+# Prices in US dollars, used only to print an estimate after each run.
+# Check console.anthropic.com for the real bill.
+PRICE_PER_M = {"input": 4.00, "output": 20.00, "cache_write": 5.00, "cache_read": 0.20}
+PRICE_PER_SEARCH = 0.01  # $10 per 1,000 web searches
+
+
+def web_tools(searches: int, pages: int, page_tokens: int) -> list[dict]:
+    """Web search and fetch, capped so a run can't read an unlimited amount.
+
+    page_tokens limits how much of each page Claude reads (about 750 words per 1,000).
+    """
+    return [
+        {"type": "web_search_20260209", "name": "web_search", "max_uses": searches},
+        {"type": "web_fetch_20260209", "name": "web_fetch", "max_uses": pages,
+         "max_content_tokens": page_tokens},
+    ]
+
+
+class Spend:
+    """Adds up token use across every call in one pipeline run."""
+
+    def __init__(self) -> None:
+        self.input = self.output = self.cache_write = self.cache_read = self.searches = 0
+
+    def add(self, usage) -> None:
+        self.input += usage.input_tokens or 0
+        self.output += usage.output_tokens or 0
+        self.cache_write += getattr(usage, "cache_creation_input_tokens", 0) or 0
+        self.cache_read += getattr(usage, "cache_read_input_tokens", 0) or 0
+        tools = getattr(usage, "server_tool_use", None)
+        self.searches += (getattr(tools, "web_search_requests", 0) or 0) if tools else 0
+
+    def dollars(self) -> float:
+        return (self.input * PRICE_PER_M["input"] + self.output * PRICE_PER_M["output"]
+                + self.cache_write * PRICE_PER_M["cache_write"]
+                + self.cache_read * PRICE_PER_M["cache_read"]) / 1e6 \
+            + self.searches * PRICE_PER_SEARCH
+
+    def report(self) -> str:
+        return (f"Estimated cost of this run: ${self.dollars():.2f} "
+                f"({self.input + self.cache_write + self.cache_read:,} tokens read, "
+                f"{self.output:,} written, {self.searches} web searches)")
+
+
+spend = Spend()
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -73,9 +115,9 @@ def _show_progress(stream) -> None:
         last = label
 
 
-def write(system: str, user: str, *, effort: str = "high", web: bool = False,
+def write(system: str, user: str, *, effort: str = "high", web: list[dict] | None = None,
           max_tokens: int = 64000) -> str:
-    """Run one task and return the text. With web=True, Claude can search and read pages."""
+    """Run one task and return the text. Pass web=web_tools(...) to let Claude search and read pages."""
     messages: list = [{"role": "user", "content": user}]
     for _ in range(MAX_CONTINUATIONS + 1):
         with client().beta.messages.stream(
@@ -83,7 +125,7 @@ def write(system: str, user: str, *, effort: str = "high", web: bool = False,
             max_tokens=max_tokens,
             system=system,
             messages=messages,
-            **({"tools": WEB_TOOLS} if web else {}),
+            **({"tools": web} if web else {}),
             thinking={"type": "adaptive"},
             output_config={"effort": effort},
             betas=[FALLBACK_BETA],
@@ -91,6 +133,7 @@ def write(system: str, user: str, *, effort: str = "high", web: bool = False,
         ) as stream:
             _show_progress(stream)
             message = stream.get_final_message()
+        spend.add(message.usage)
         if message.stop_reason == "pause_turn":
             # A long server-side tool turn paused; send it back so the server continues.
             messages.append({"role": "assistant", "content": message.content})
@@ -113,5 +156,6 @@ def extract(schema: type[T], system: str, user: str, *, effort: str = "medium") 
         betas=[FALLBACK_BETA],
         fallbacks="default",
     )
+    spend.add(response.usage)
     _check(response)
     return response.parsed_output

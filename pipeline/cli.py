@@ -10,7 +10,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from . import steps
+from . import llm, steps
 
 
 def main() -> None:
@@ -42,6 +42,7 @@ def main() -> None:
     elif a.cmd == "script":
         path = steps.draft_script(a.run, a.framing, a.angle)
         print(f"Script draft written to {path}. Rewrite the take before voicing it.")
+    print(llm.spend.report())
 
 
 if __name__ == "__main__":
