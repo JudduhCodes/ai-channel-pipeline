@@ -67,7 +67,7 @@ def research(title: str, lane: str = "", claim: str = "", notes: str = "") -> Pa
         claim=claim or "work it out from the title", notes=notes or "none",
     )
     pack = llm.write(system, f"Today is {date.today().isoformat()}. Build the research pack.",
-                     web=llm.web_tools(searches=12, pages=10, page_tokens=15000), effort="high")
+                     web=llm.web_tools(searches=20, pages=10, page_tokens=15000), effort="high")
     run = config.new_run_dir(title)
     (run / "brief.json").write_text(json.dumps(
         {"title": title, "lane": lane, "claim": claim, "notes": notes}, indent=2), encoding="utf-8")
