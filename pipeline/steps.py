@@ -43,16 +43,16 @@ def propose_topics(count: int = 5, days: int = 14) -> Path:
     system = _fill(config.prompt("topics"), channel=config.channel_brief(), count=count, days=days)
     notes = llm.write(system, f"Today is {date.today().isoformat()}. Find and rank {count} topics.",
                       web=llm.web_tools(searches=8, pages=4, page_tokens=6000), effort="medium")
+    out = config.RUNS / f"topics-{date.today().isoformat()}"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "topics.md").write_text(notes, encoding="utf-8")
     llm._say("  Organizing the results...")
     topics = llm.extract(
         TopicList,
         "Extract the proposed video topics, in the ranked order given, keeping URLs exactly as written.",
         notes,
     )
-    out = config.RUNS / f"topics-{date.today().isoformat()}"
-    out.mkdir(parents=True, exist_ok=True)
-    (out / "topics.md").write_text(notes)
-    (out / "topics.json").write_text(json.dumps(topics.model_dump(), indent=2))
+    (out / "topics.json").write_text(json.dumps(topics.model_dump(), indent=2), encoding="utf-8")
     return out
 
 
@@ -70,16 +70,16 @@ def research(title: str, lane: str = "", claim: str = "", notes: str = "") -> Pa
                      web=llm.web_tools(searches=12, pages=10, page_tokens=15000), effort="high")
     run = config.new_run_dir(title)
     (run / "brief.json").write_text(json.dumps(
-        {"title": title, "lane": lane, "claim": claim, "notes": notes}, indent=2))
-    (run / "research.md").write_text(pack)
+        {"title": title, "lane": lane, "claim": claim, "notes": notes}, indent=2), encoding="utf-8")
+    (run / "research.md").write_text(pack, encoding="utf-8")
     return run
 
 
 # ---------- Step 3: script draft ----------
 
 def draft_script(run: Path, framing: str = "", angle: str = "") -> Path:
-    brief = json.loads((run / "brief.json").read_text())
-    pack = (run / "research.md").read_text()
+    brief = json.loads((run / "brief.json").read_text(encoding="utf-8"))
+    pack = (run / "research.md").read_text(encoding="utf-8")
     fmt = config.channel()["format"]
     minutes = sum(fmt["target_minutes"]) // 2
     wpm = fmt["words_per_minute"]
@@ -95,5 +95,5 @@ def draft_script(run: Path, framing: str = "", angle: str = "") -> Path:
     llm._say("Writing the script. This takes about 3 to 6 minutes.")
     script = llm.write(system, "Write the full script now.", effort="high")
     path = run / "script.md"
-    path.write_text(script)
+    path.write_text(script, encoding="utf-8")
     return path

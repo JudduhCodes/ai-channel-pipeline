@@ -17,7 +17,7 @@ load_dotenv(ROOT / ".env")
 
 
 def channel() -> dict:
-    return yaml.safe_load((ROOT / "config" / "channel.yaml").read_text())
+    return yaml.safe_load((ROOT / "config" / "channel.yaml").read_text(encoding="utf-8"))
 
 
 def channel_brief() -> str:
@@ -37,7 +37,7 @@ def channel_brief() -> str:
 
 
 def prompt(name: str) -> str:
-    return (PROMPTS / f"{name}.md").read_text()
+    return (PROMPTS / f"{name}.md").read_text(encoding="utf-8")
 
 
 def slugify(text: str) -> str:
