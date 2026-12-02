@@ -15,7 +15,7 @@ Every step writes a Markdown file you read and edit before running the next step
 | 2b | Follow-up: search only for the research pack's open questions, append answers | Built | Check the Answers and Corrections (10 min) |
 | 3 | Script draft in the six-part formula | Built | Rewrite the take (60 min) |
 | 4 | Voice: ElevenLabs narration, one file per chapter plus the full track | Built | Listen through (15 min) |
-| 5 | Visuals and edit: charts from data, stock footage, assembly | Planned | None |
+| 5 | Visuals: captions timed to the voice, chapter cards, quote cards, charts built from the research pack, assembled into the video | Built (stock footage next) | Review a draft (15 min) |
 | 6 | Watch-through | Manual | 20 to 30 min |
 | 7 | Title, thumbnail, scheduled upload via YouTube API | Planned | Pick title (10 min) |
 | 8 | Shorts cut from the finished video | Planned | None |
@@ -64,6 +64,19 @@ python -m pipeline voice runs/<folder>           # narrate script.md -> runs/<fo
 ```
 
 Set the chosen voice under `voice: name:` in `config/channel.yaml`. Every voice command shows how much of your monthly ElevenLabs quota it will use and asks before sending anything.
+
+### Visuals (step 5)
+
+One-time setup: install Node.js (`winget install OpenJS.NodeJS.LTS`), then open a new PowerShell window. The first render installs the graphics tools in `video/` by itself.
+
+```bash
+python -m pipeline visuals runs/<folder> --draft   # quick half-size render to check timing (a few minutes)
+python -m pipeline visuals runs/<folder>           # full 1080p video -> runs/<folder>/video/
+```
+
+Charts are built from the script's `[CHART: ...]` notes using only numbers in the research pack, and show their source on screen. `[QUOTE: ...]` becomes a quote card. `[DEMO: ...]` becomes a dashed placeholder card for a demo you record yourself. To change the look (colors, fonts, layouts), edit `video/src/theme.ts` and `video/src/components.tsx`, or preview with `cd video` then `npx remotion studio`.
+
+Graphics use [Remotion](https://www.remotion.dev), free for individuals and companies of up to three people.
 
 ## How it works
 

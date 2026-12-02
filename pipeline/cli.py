@@ -6,6 +6,7 @@
     python -m pipeline script runs/<folder>    # step 3: draft the narration script
     python -m pipeline voice-test "A" "B"      # compare voices on one sample
     python -m pipeline voice runs/<folder>     # step 4: narrate the script
+    python -m pipeline visuals runs/<folder>   # step 5: graphics and the finished video
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from . import llm, steps, voice
+from . import llm, steps, visuals, voice
 
 
 def main() -> None:
@@ -50,6 +51,12 @@ def main() -> None:
     vt.add_argument("names", nargs="+", help='Voice names, e.g. "Brian" "Alice"')
     vt.add_argument("--yes", action="store_true")
 
+    vis = sub.add_parser("visuals", help="Step 5: animated graphics and the finished video")
+    vis.add_argument("run", type=Path, help="The run folder that holds script.md and narration/")
+    vis.add_argument("--draft", action="store_true", help="Quick half-size render to check timing")
+    vis.add_argument("--plan", action="store_true", help="Only write video/scenes.json, don't render")
+    vis.add_argument("--browser", default="", help=argparse.SUPPRESS)
+
     a = p.parse_args()
     if a.cmd in ("voice", "voices", "voice-test"):
         if a.cmd == "voices":
@@ -68,6 +75,9 @@ def main() -> None:
     elif a.cmd == "research":
         run = steps.research(a.title, a.lane, a.claim, a.notes)
         print(f"Research pack written to {run}/research.md. Check the key facts before scripting.")
+    elif a.cmd == "visuals":
+        out = visuals.render(a.run, a.draft, a.plan, a.browser)
+        print(f"Done: {out}")
     elif a.cmd == "followup":
         path = steps.followup(a.run, a.focus)
         print(f"Follow-up added to the end of {path}. Check the Answers and Corrections sections.")

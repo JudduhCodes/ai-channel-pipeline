@@ -9,6 +9,7 @@ Settings live under `voice:` in config/channel.yaml. The API key goes in .env.
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import re
@@ -17,6 +18,7 @@ import subprocess
 from pathlib import Path
 
 import requests
+from mutagen.mp3 import MP3
 
 from . import config
 from .llm import _say
@@ -95,27 +97,45 @@ def resolve_voice(name_or_id: str = "") -> tuple[str, str]:
 
 # ---------- script -> narration text ----------
 
-def narration_chapters(script: str) -> list[tuple[str, str]]:
-    """Split script.md into (chapter title, text to speak). Drops markers, headings and sources."""
+MARKER = re.compile(r"^\[(CHART|DEMO|CLIP|QUOTE|VISUAL|B-ROLL)\s*:?\s*(.*)\]\s*$", re.I)
+
+
+def parse_script(script: str) -> list[dict]:
+    """Split script.md into chapters: {title, text to speak, markers}.
+
+    Each marker records how many spoken words come before it in its chapter, so the
+    visuals step can place it at the moment Dean reaches that point.
+    """
     script = re.split(r"^##\s+Sources used", script, flags=re.M | re.I)[0]
-    chapters: list[tuple[str, list[str]]] = [("Opening", [])]
+    chapters: list[dict] = [{"title": "Opening", "lines": [], "markers": []}]
     for line in script.splitlines():
         s = line.strip()
         m = re.match(r"^##\s+(.*)", s)
         if m:
-            chapters.append((m.group(1).strip(), []))
+            chapters.append({"title": m.group(1).strip(), "lines": [], "markers": []})
             continue
-        if s.startswith("#") or re.match(r"^\[(CHART|DEMO|CLIP|QUOTE|VISUAL|B-ROLL)\b", s, re.I):
+        mk = MARKER.match(s)
+        if mk:
+            words_before = len(" ".join(chapters[-1]["lines"]).split())
+            chapters[-1]["markers"].append(
+                {"kind": mk.group(1).upper(), "body": mk.group(2).strip(), "word": words_before})
+            continue
+        if s.startswith("#"):
             continue
         s = re.sub(r"\*\*|__|\*|`", "", s)          # markdown emphasis
         s = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", s)  # links -> their text
-        chapters[-1][1].append(s)
+        chapters[-1]["lines"].append(s)
     out = []
-    for title, lines in chapters:
-        text = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
-        if text:
-            out.append((title, text))
+    for c in chapters:
+        text = re.sub(r"\n{3,}", "\n\n", "\n".join(c["lines"])).strip()
+        if text or c["markers"]:
+            out.append({"title": c["title"], "text": text, "markers": c["markers"]})
     return out
+
+
+def narration_chapters(script: str) -> list[tuple[str, str]]:
+    """(chapter title, text to speak) for every chapter that has narration."""
+    return [(c["title"], c["text"]) for c in parse_script(script) if c["text"]]
 
 
 def _chunks(text: str, limit: int = CHUNK_CHARS) -> list[str]:
@@ -137,7 +157,8 @@ def _chunks(text: str, limit: int = CHUNK_CHARS) -> list[str]:
 
 # ---------- speech ----------
 
-def _speak(voice_id: str, text: str, out: Path, prev: str = "", nxt: str = "") -> None:
+def _speak(voice_id: str, text: str, out: Path, prev: str = "", nxt: str = "") -> list[list]:
+    """Write the audio to `out` and return [[word, start_seconds], ...] for the text."""
     st = _settings()
     body = {"text": text, "model_id": st.get("model", "eleven_multilingual_v2")}
     if st.get("settings"):
@@ -146,12 +167,42 @@ def _speak(voice_id: str, text: str, out: Path, prev: str = "", nxt: str = "") -
         body["previous_text"] = prev[-1000:]
     if nxt:
         body["next_text"] = nxt[:1000]
-    r = requests.post(f"{API}/v1/text-to-speech/{voice_id}",
-                      headers={"xi-api-key": _key(), "accept": "audio/mpeg"},
+    r = requests.post(f"{API}/v1/text-to-speech/{voice_id}/with-timestamps",
+                      headers={"xi-api-key": _key()},
                       params={"output_format": st.get("output_format", "mp3_44100_128")},
                       json=body, timeout=300)
     _raise(r)
-    out.write_bytes(r.content)
+    data = r.json()
+    out.write_bytes(base64.b64decode(data["audio_base64"]))
+    return _word_times(text, data.get("alignment"), _duration(out))
+
+
+def _duration(mp3: Path) -> float:
+    return float(MP3(str(mp3)).info.length)
+
+
+def _word_times(text: str, alignment: dict | None, duration: float) -> list[list]:
+    """Start time of each word, from ElevenLabs' character timings (or spread evenly if missing)."""
+    words = text.split()
+    if alignment and alignment.get("characters"):
+        chars = alignment["characters"]
+        starts = alignment["character_start_times_seconds"]
+        found, current, start = [], "", 0.0
+        for ch, t in zip(chars, starts):
+            if ch.isspace():
+                if current:
+                    found.append([current, start])
+                    current = ""
+            else:
+                if not current:
+                    start = t
+                current += ch
+        if current:
+            found.append([current, start])
+        if len(found) == len(words):
+            return [[w, round(t, 3)] for w, (_, t) in zip(words, found)]
+    step = duration / max(len(words), 1)
+    return [[w, round(i * step, 3)] for i, w in enumerate(words)]
 
 
 def _join(files: list[Path], out: Path) -> None:
@@ -192,25 +243,33 @@ def narrate(run: Path, voice: str = "", yes: bool = False) -> Path:
     out.mkdir(exist_ok=True)
     (out / "narration.txt").write_text(
         "\n\n".join(f"## {t}\n\n{x}" for t, x in chapters), encoding="utf-8")
-    chapter_files, manifest = [], []
+    chapter_files, manifest, timings = [], [], []
+    clock = 0.0
     for i, (title, text) in enumerate(chapters, 1):
         _say(f"  Voicing part {i} of {len(chapters)}: {title}")
         parts = _chunks(text)
-        part_files = []
+        part_files, words, offset = [], [], 0.0
         for j, part in enumerate(parts):
             f = out / f"{i:02d}-{j + 1:02d}.mp3"
             prev = parts[j - 1] if j else (chapters[i - 2][1] if i > 1 else "")
             nxt = parts[j + 1] if j + 1 < len(parts) else (chapters[i][1] if i < len(chapters) else "")
-            _speak(voice_id, part, f, prev, nxt)
+            for w, t in _speak(voice_id, part, f, prev, nxt):
+                words.append([w, round(offset + t, 3)])
+            offset += _duration(f)
             part_files.append(f)
         chapter_file = out / f"chapter-{i:02d}.mp3"
         _join(part_files, chapter_file)
         for f in part_files:
             f.unlink()
         chapter_files.append(chapter_file)
-        manifest.append({"chapter": i, "title": title, "file": chapter_file.name, "characters": len(text)})
+        length = _duration(chapter_file)
+        manifest.append({"chapter": i, "title": title, "file": chapter_file.name, "characters": len(text),
+                         "start": round(clock, 3), "seconds": round(length, 3)})
+        timings.append({"title": title, "start": round(clock, 3), "seconds": round(length, 3), "words": words})
+        clock += length
     full = out / "narration.mp3"
     _join(chapter_files, full)
+    (out / "timings.json").write_text(json.dumps({"chapters": timings}), encoding="utf-8")
     (out / "manifest.json").write_text(json.dumps(
         {"voice": name, "voice_id": voice_id, "model": _settings().get("model", "eleven_multilingual_v2"),
          "characters": total, "chapters": manifest}, indent=2), encoding="utf-8")
@@ -229,5 +288,5 @@ def voice_test(names: list[str], yes: bool = False) -> Path:
     for name, vid in resolved:
         f = out / f"{config.slugify(name)}.mp3"
         _say(f"  {name} -> {f.name}")
-        _speak(vid, sample, f)
+        _speak(vid, sample, f)  # timings unused here
     return out

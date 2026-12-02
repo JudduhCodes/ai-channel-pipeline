@@ -1,0 +1,231 @@
+"""Step 5: build the animated video from the script, the narration and the research pack.
+
+    python -m pipeline visuals runs/<folder>            # full 1080p render
+    python -m pipeline visuals runs/<folder> --draft    # quick half-size render to review timing
+    python -m pipeline visuals runs/<folder> --plan     # write scenes.json only, no render
+
+Graphics are drawn by the Remotion project in video/. Needs Node.js (see README).
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import subprocess
+from pathlib import Path
+from typing import Literal, Optional
+
+from pydantic import BaseModel
+
+from . import config, llm
+from .llm import _say
+from .voice import parse_script
+
+VIDEO_PROJECT = config.ROOT / "video"
+CHAPTER_CARD = 2.5      # seconds the chapter title card stays up
+GAP = 0.25              # breathing room between overlays
+
+
+class Chart(BaseModel):
+    kind: Literal["big_number", "bar", "comparison", "timeline", "statement"]
+    title: str
+    subtitle: str = ""
+    labels: list[str]
+    values: list[float]
+    value_prefix: str = ""
+    value_suffix: str = ""
+    highlight: Optional[int] = None
+    source: str
+
+
+class Charts(BaseModel):
+    charts: list[Chart]
+
+
+# ---------- timing ----------
+
+def _sentences(words: list[list]) -> list[list[list]]:
+    """Group [word, time] pairs into on-screen captions: a sentence, or half of a long one."""
+    groups, current = [], []
+    for w in words:
+        current.append(w)
+        ends = re.search(r'[.!?]["”’)]*$', w[0])
+        if ends or len(current) >= 16:
+            groups.append(current)
+            current = []
+    if current:
+        groups.append(current)
+    return groups
+
+
+def _quote(body: str) -> dict:
+    """[QUOTE: Name, Role, "text"] -> speaker, role, text."""
+    m = re.search(r'["“](.+)["”]', body)
+    text = m.group(1).strip() if m else body
+    who = body[: m.start()] if m else ""
+    parts = [p.strip() for p in who.strip().strip(",").split(",") if p.strip()]
+    return {"speaker": parts[0] if parts else "", "role": ", ".join(parts[1:]), "text": text}
+
+
+def _norm(w: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", w.lower())
+
+
+def _anchor(mk: dict, words: list[list], starts: list[int]) -> int:
+    """Which spoken word a marker should appear on.
+
+    Markers sit right before the sentence they illustrate. A quote appears when the narrator
+    starts reading it. A marker left after the chapter's last sentence moves back onto it.
+    """
+    if not words:
+        return 0
+    idx = min(mk["word"], len(words) - 1)
+    if mk["kind"] in ("QUOTE", "CLIP"):
+        q = [_norm(w) for w in _quote(mk["body"])["text"].split()][:4]
+        spoken = [_norm(w) for w, _ in words]
+        for i in range(len(spoken) - len(q) + 1):
+            if q and spoken[i:i + len(q)] == q:
+                return max(s for s in starts if s <= i)
+    if mk["word"] >= len(words):  # after the last sentence of the chapter
+        return max(starts)
+    return idx
+
+
+def build_plan(run: Path) -> dict:
+    script = (run / "script.md").read_text(encoding="utf-8")
+    brief = json.loads((run / "brief.json").read_text(encoding="utf-8"))
+    timing_file = run / "narration" / "timings.json"
+    if not timing_file.exists():
+        raise SystemExit("No narration timings found. Run the voice step first: "
+                         f"python -m pipeline voice {run}")
+    timings = json.loads(timing_file.read_text(encoding="utf-8"))["chapters"]
+    chapters = [c for c in parse_script(script) if c["text"]]
+    if len(chapters) != len(timings):
+        raise SystemExit("script.md changed since it was voiced. Run the voice step again.")
+
+    captions, chapter_marks, markers = [], [], []
+    end_of_video = 0.0
+    for n, (c, t) in enumerate(zip(chapters, timings)):
+        words = [[w, t["start"] + s] for w, s in t["words"]]
+        chapter_end = t["start"] + t["seconds"]
+        end_of_video = chapter_end
+        title = re.sub(r"^Chapter\s+\d+\s*[:.-]\s*", "", c["title"], flags=re.I)
+        chapter_marks.append({"start": t["start"], "number": n, "title": title})
+        groups = _sentences(words)
+        for i, g in enumerate(groups):
+            start = g[0][1]
+            end = groups[i + 1][0][1] if i + 1 < len(groups) else chapter_end
+            captions.append({"start": round(start, 3), "end": round(end, 3), "text": " ".join(w for w, _ in g),
+                             "words": [{"start": round(s, 3), "text": w} for w, s in g]})
+        starts = [0]
+        for g in groups[:-1]:
+            starts.append(starts[-1] + len(g))
+        for mk in c["markers"]:
+            idx = _anchor(mk, words, starts)
+            at = words[idx][1] if words else t["start"]
+            if n > 0:
+                at = max(at, t["start"] + CHAPTER_CARD)
+            markers.append({**mk, "at": at, "chapter_end": chapter_end})
+    markers.sort(key=lambda m: m["at"])
+
+    # Chart data comes from the research pack, never from the model's memory.
+    chart_requests = [m["body"] for m in markers if m["kind"] == "CHART"]
+    charts: list[Chart] = []
+    if chart_requests:
+        _say(f"  Building {len(chart_requests)} charts from the research pack...")
+        research = (run / "research.md").read_text(encoding="utf-8")
+        system = config.prompt("charts").replace("{research}", research)
+        request = "\n".join(f"{i + 1}. {r}" for i, r in enumerate(chart_requests))
+        charts = llm.extract(Charts, system, f"Chart requests:\n{request}").charts
+        charts += [Chart(kind="statement", title=r[:60], labels=[], values=[], source="")
+                   for r in chart_requests[len(charts):]]
+
+    # Each graphic starts at its sentence. If two land together, the second waits for the first.
+    overlays, chart_i, prev_end = [], 0, 0.0
+    for i, m in enumerate(markers):
+        if m["kind"] == "CHART":
+            spec = charts[chart_i].model_dump()
+            chart_i += 1
+            item = {"kind": "chart", "chart": spec}
+            want = 9.0 if spec["kind"] in ("timeline", "bar") else 6.5
+        elif m["kind"] in ("QUOTE", "CLIP"):
+            item = {"kind": "quote", **_quote(m["body"])}
+            want = max(4.5, len(item["text"].split()) / 2.5 + 2.0)
+        elif m["kind"] == "DEMO":
+            item = {"kind": "demo", "text": m["body"]}
+            want = 6.0
+        else:
+            continue
+        start = max(m["at"], prev_end + GAP)
+        nxt = markers[i + 1]["at"] if i + 1 < len(markers) else float("inf")
+        soft_end = nxt - GAP if nxt - GAP >= start + 3.0 else start + 3.0
+        end = min(start + want, soft_end, m["chapter_end"] - GAP)
+        if end - start < 1.5:
+            _say(f"  Skipped a {item['kind']} with no room near the end of a chapter: {m['body'][:60]}")
+            continue
+        overlays.append({**item, "start": start, "end": end})
+        prev_end = end
+    for o in overlays:
+        o["start"], o["end"] = round(o["start"], 3), round(o["end"], 3)
+
+    return {
+        "title": brief["title"],
+        "channel": config.channel().get("name", ""),
+        "audio": "narration.mp3",
+        "duration": round(end_of_video + 0.8, 3),
+        "captions": captions,
+        "chapters": chapter_marks,
+        "overlays": overlays,
+    }
+
+
+# ---------- render ----------
+
+def _npx() -> str:
+    npx = shutil.which("npx") or shutil.which("npx.cmd")
+    if not npx:
+        raise SystemExit("Node.js isn't installed (needed to draw the graphics). "
+                         "Run: winget install OpenJS.NodeJS.LTS  then open a new PowerShell window.")
+    return npx
+
+
+def _ensure_node_modules() -> None:
+    if (VIDEO_PROJECT / "node_modules").exists():
+        return
+    npm = shutil.which("npm") or shutil.which("npm.cmd")
+    if not npm:
+        _npx()  # raises the friendly message
+    _say("  First run: installing the graphics tools (one time, about a minute)...")
+    subprocess.run([npm, "install", "--no-audit", "--no-fund"], cwd=VIDEO_PROJECT, check=True)
+
+
+def render(run: Path, draft: bool = False, plan_only: bool = False, browser: str = "") -> Path:
+    _say("Planning the visuals...")
+    plan = build_plan(run)
+    out_dir = run / "video"
+    public = out_dir / "public"
+    public.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(run / "narration" / "narration.mp3", public / "narration.mp3")
+    scenes = out_dir / "scenes.json"
+    scenes.write_text(json.dumps(plan, indent=2), encoding="utf-8")
+    kinds = {}
+    for o in plan["overlays"]:
+        kinds[o["kind"]] = kinds.get(o["kind"], 0) + 1
+    _say(f"  {len(plan['captions'])} captions, {len(plan['chapters'])} chapters, "
+         + ", ".join(f"{v} {k}s" for k, v in kinds.items()) + f", {plan['duration'] / 60:.1f} minutes")
+    if plan_only:
+        return scenes
+
+    _ensure_node_modules()
+    name = config.slugify(plan["title"]) + ("-draft" if draft else "") + ".mp4"
+    video = out_dir / name
+    cmd = [_npx(), "remotion", "render", "src/index.ts", "Main", str(video.resolve()),
+           f"--props={scenes.resolve()}", f"--public-dir={public.resolve()}"]
+    if draft:
+        cmd += ["--scale=0.5", "--crf=28"]
+    if browser:
+        cmd += [f"--browser-executable={browser}"]
+    _say("Rendering the video. A full render can take 10 to 30 minutes on a laptop.")
+    subprocess.run(cmd, cwd=VIDEO_PROJECT, check=True)
+    return video

@@ -4,3 +4,5 @@ __pycache__/
 *.pyc
 runs/*
 !runs/.gitkeep
+video/node_modules/
+video/out/

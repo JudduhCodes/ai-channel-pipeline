@@ -29,6 +29,7 @@ Format:
 - We never play video clips of other people. When a quote from a real person helps, the narrator reads it in the narration ("As Oregon's attorney general put it, ..."), and you add `[QUOTE: <speaker>, "<exact quote from the pack>"]` on its own line so the edit shows it as an on-screen quote card.
 - Where a chart should appear, write `[CHART: <what it shows>, data from "<research pack section>"]` on its own line.
 - Where a demo or on-screen test of the claim would help, write `[DEMO: <what to show>]` on its own line.
+- Put every `[QUOTE]`, `[CHART]` and `[DEMO]` line directly before the sentence it goes with. The graphic appears when the narrator reaches that sentence.
 - After the script, add `## Sources used` listing every source you drew on.
 
 Research pack:

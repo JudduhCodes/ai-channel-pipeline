@@ -1,0 +1,51 @@
+import React from "react";
+import { AbsoluteFill, Audio, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { Background, CaptionText, ChapterCard, ChartCard, DemoCard, QuoteCard } from "./components";
+import type { Scenes } from "./types";
+
+const CHAPTER_CARD_SECONDS = 2.5;
+
+export const Main: React.FC<Scenes> = (props) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const t = frame / fps;
+  const f = (s: number) => Math.round(s * fps);
+
+  const overlayNow = props.overlays.some((o) => t >= o.start && t < o.end);
+  const chapterNow = props.chapters.some((c) => c.number > 0 && t >= c.start && t < c.start + CHAPTER_CARD_SECONDS);
+  const caption = props.captions.find((c) => t >= c.start && t < c.end);
+
+  return (
+    <AbsoluteFill style={{ backgroundColor: "#0B1220" }}>
+      <Background />
+      {props.audio ? <Audio src={staticFile(props.audio)} /> : null}
+
+      {props.overlays.map((o, i) => {
+        const frames = Math.max(1, f(o.end) - f(o.start));
+        return (
+          <Sequence key={i} from={f(o.start)} durationInFrames={frames} layout="none">
+            <AbsoluteFill>
+              {o.kind === "quote" ? <QuoteCard speaker={o.speaker} role={o.role} text={o.text} source={o.source} frames={frames} /> : null}
+              {o.kind === "chart" ? <ChartCard spec={o.chart} frames={frames} /> : null}
+              {o.kind === "demo" ? <DemoCard text={o.text} frames={frames} /> : null}
+            </AbsoluteFill>
+          </Sequence>
+        );
+      })}
+
+      {caption && !chapterNow ? (
+        <Sequence key={`c${caption.start}`} from={f(caption.start)} durationInFrames={Math.max(1, f(caption.end) - f(caption.start))} layout="none">
+          <CaptionText caption={caption} time={t} compact={overlayNow} />
+        </Sequence>
+      ) : null}
+
+      {props.chapters
+        .filter((c) => c.number > 0)
+        .map((c) => (
+          <Sequence key={`ch${c.number}`} from={f(c.start)} durationInFrames={f(CHAPTER_CARD_SECONDS)} layout="none">
+            <ChapterCard number={c.number} title={c.title} frames={f(CHAPTER_CARD_SECONDS)} />
+          </Sequence>
+        ))}
+    </AbsoluteFill>
+  );
+};
