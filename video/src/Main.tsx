@@ -1,6 +1,6 @@
 import React from "react";
 import { AbsoluteFill, Audio, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
-import { Background, CaptionText, IntroCard, DemoReplay, Hud, ChapterCard, ChartCard, DemoCard, Footage, QuoteCard } from "./components";
+import { ArticleCard, Background, CaptionText, IntroCard, SfxProvider, DemoReplay, Hud, ChapterCard, ChartCard, DemoCard, Footage, QuoteCard } from "./components";
 import { ThemeProvider, themes } from "./theme";
 import type { Scenes } from "./types";
 
@@ -42,6 +42,7 @@ const Video: React.FC<Scenes> = (props) => {
             <AbsoluteFill>
               {o.kind === "quote" ? <QuoteCard speaker={o.speaker} role={o.role} text={o.text} source={o.source} frames={frames} /> : null}
               {o.kind === "chart" ? <ChartCard spec={o.chart} frames={frames} /> : null}
+              {o.kind === "article" ? <ArticleCard outlet={o.outlet} headline={o.headline} date={o.date} highlight={o.highlight} source={o.source} frames={frames} /> : null}
               {o.kind === "demo" ? (o.demo ? <DemoReplay demo={o.demo} frames={frames} /> : <DemoCard text={o.text} frames={frames} />) : null}
             </AbsoluteFill>
           </Sequence>
@@ -72,18 +73,22 @@ export const Main: React.FC<Scenes> = (props) => {
   if (!intro) {
     return (
       <ThemeProvider id={props.style}>
-        <Video {...props} />
+        <SfxProvider value={props.sfx ?? 0}>
+          <Video {...props} />
+        </SfxProvider>
       </ThemeProvider>
     );
   }
   return (
     <ThemeProvider id={props.style}>
+      <SfxProvider value={props.sfx ?? 0}>
       <Sequence durationInFrames={intro} layout="none">
         <IntroScreen {...props} frames={intro} />
       </Sequence>
       <Sequence from={intro} layout="none">
         <Video {...props} />
       </Sequence>
+      </SfxProvider>
     </ThemeProvider>
   );
 };

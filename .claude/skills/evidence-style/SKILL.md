@@ -55,6 +55,21 @@ This look deliberately uses a near-black background, mono labels and capital-let
 advice (including the `frontend-design` skill) calls those defaults. Here they are JD's brief, so keep them.
 Use that advice for *new* things, such as thumbnails, without breaking these rules.
 
+## News clippings
+
+`ArticleCard` shows a real headline as a clipping: dim paper with a torn bottom edge, the outlet in Playfair, the date
+in mono, the headline in Playfair, and a red marker sweep over the key phrase (that sweep is the screen's one red item).
+It's rebuilt from the research pack, not screenshotted: no outlet logos, and the visuals step drops any headline
+that isn't in research.md word for word. Script marker: `[ARTICLE: Outlet | Headline | Date | phrase]`.
+
+## Sound
+
+Every animation has a soft interface sound (`Sfx` in components.tsx, files in `video/public/sfx/`, made from
+scratch by `tools/make_sfx.py`): whoosh when a window enters, ticks as numbers count, key presses while text types,
+a low thud when the red item lands, a marker stroke on clippings. Keep them about 10 to 15 dB under the voice
+(`brand: sfx_volume` in config, default 0.35). New animations get a sound from the same set. The finished render is
+evened out to YouTube's loudness (-14 LUFS).
+
 ## Demo replays
 
 `DemoReplay` (in `components.tsx`) shows a real test from `python -m pipeline demo`: a clean and a messy task

@@ -73,6 +73,23 @@ def _quote(body: str) -> dict:
     return {"speaker": parts[0] if parts else "", "role": ", ".join(parts[1:]), "text": text}
 
 
+def _article(body: str, research: str) -> dict | None:
+    """[ARTICLE: Outlet | Headline | Date | phrase to highlight] -> a news clipping, if the pack has that headline."""
+    parts = [p.strip().strip('"“”').strip() for p in body.split("|")]
+    if len(parts) < 2 or not parts[1]:
+        return None
+    outlet, headline = parts[0], parts[1]
+    date = parts[2] if len(parts) > 2 else ""
+    highlight = parts[3] if len(parts) > 3 else ""
+    flat = lambda x: " ".join(_norm(w) for w in x.split() if _norm(w))
+    if flat(headline) not in flat(research):
+        return None  # never show a headline we can't trace to a source
+    if highlight and flat(highlight) not in flat(headline):
+        highlight = ""
+    return {"outlet": outlet, "headline": headline, "date": date, "highlight": highlight,
+            "source": f"{outlet}{', ' + date if date else ''}"}
+
+
 def _norm(w: str) -> str:
     return re.sub(r"[^a-z0-9]", "", w.lower())
 
@@ -184,6 +201,8 @@ def build_plan(run: Path) -> dict:
         charts += [Chart(kind="statement", title=r[:60], labels=[], values=[], source="")
                    for r in chart_requests[len(charts):]]
 
+    research_text = (run / "research.md").read_text(encoding="utf-8") if (run / "research.md").exists() else ""
+
     # Each graphic starts at its sentence. If two land together, the second waits for the first.
     overlays, chart_i, demo_i, prev_end = [], 0, 0, 0.0
     for i, m in enumerate(markers):
@@ -195,6 +214,13 @@ def build_plan(run: Path) -> dict:
         elif m["kind"] in ("QUOTE", "CLIP"):
             item = {"kind": "quote", **_quote(m["body"])}
             want = max(4.5, len(item["text"].split()) / 2.5 + 2.0)
+        elif m["kind"] == "ARTICLE":
+            art = _article(m["body"], research_text)
+            if not art:
+                _say(f"  Skipped a clipping whose headline isn't in research.md word for word: {m['body'][:70]}")
+                continue
+            item = {"kind": "article", **art}
+            want = max(5.5, len(art["headline"].split()) / 2.5 + 3.0)
         elif m["kind"] == "DEMO":
             demo_i += 1
             item = {"kind": "demo", "text": m["body"]}
@@ -226,6 +252,7 @@ def build_plan(run: Path) -> dict:
         "style": (config.channel().get("brand") or {}).get("style", "evidence"),
         "audio": "narration.mp3",
         "intro": float((config.channel().get("brand") or {}).get("intro_seconds", 3)),
+        "sfx": float((config.channel().get("brand") or {}).get("sfx_volume", 0.35)),
         "duration": round(end_of_video + 0.8, 3),
         "captions": captions,
         "chapters": chapter_marks,
@@ -266,6 +293,8 @@ def render(run: Path, draft: bool = False, plan_only: bool = False, browser: str
     elif footage:
         _say("  No PIXABAY_API_KEY in .env, so no stock footage this time (free key at pixabay.com/api/docs).")
     shutil.copyfile(run / "narration" / "narration.mp3", public / "narration.mp3")
+    # The channel's sound effects ride along with every render.
+    shutil.copytree(VIDEO_PROJECT / "public" / "sfx", public / "sfx", dirs_exist_ok=True)
     scenes = out_dir / "scenes.json"
     scenes.write_text(json.dumps(plan, indent=2), encoding="utf-8")
     kinds = {}
@@ -288,4 +317,24 @@ def render(run: Path, draft: bool = False, plan_only: bool = False, browser: str
         cmd += [f"--browser-executable={browser}"]
     _say("Rendering the video. A full render can take 10 to 30 minutes on a laptop.")
     subprocess.run(cmd, cwd=VIDEO_PROJECT, check=True)
+    _loudness(video)
     return video
+
+
+def _loudness(video: Path) -> None:
+    """Bring the sound up to YouTube's level (-14 LUFS). YouTube turns loud videos down but never turns quiet ones up."""
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        _say("  Skipped evening out the sound: ffmpeg isn't installed (winget install Gyan.FFmpeg).")
+        return
+    _say("Evening out the sound for YouTube...")
+    tmp = video.with_name(video.stem + ".loud.mp4")
+    try:
+        subprocess.run([ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-i", str(video),
+                        "-c:v", "copy", "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-ar", "48000",
+                        "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(tmp)], check=True)
+    except (OSError, subprocess.CalledProcessError) as e:
+        _say(f"  Couldn't adjust the volume ({e}); the video is fine, just quieter than most on YouTube.")
+        tmp.unlink(missing_ok=True)
+        return
+    tmp.replace(video)

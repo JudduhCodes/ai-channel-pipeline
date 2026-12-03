@@ -1,8 +1,8 @@
 import React from "react";
 import {
-  AbsoluteFill, Easing, interpolate, OffthreadVideo, random, Sequence, spring, staticFile, useCurrentFrame, useVideoConfig,
+  AbsoluteFill, Audio, Easing, interpolate, OffthreadVideo, random, Sequence, spring, staticFile, useCurrentFrame, useVideoConfig,
 } from "remotion";
-import { Theme, useTheme } from "./theme";
+import { SERIF, Theme, useTheme } from "./theme";
 import type { Caption, ChartSpec, DemoResult, DemoTask } from "./types";
 
 const ease = Easing.bezier(0.16, 1, 0.3, 1);
@@ -19,6 +19,29 @@ export const useInOut = (frames: number, fade = 12) => {
   const frame = useCurrentFrame();
   return interpolate(frame, [0, fade, Math.max(fade + 1, frames - fade), frames], [0, 1, 1, 0], clamp);
 };
+
+// ---------- sound effects ----------
+// Soft interface sounds in video/public/sfx (made by tools/make_sfx.py), each timed to an animation.
+// `sfx` in scenes.json scales them all; 0 turns them off.
+
+const SfxLevel = React.createContext(0);
+export const SfxProvider = SfxLevel.Provider;
+
+export const Sfx: React.FC<{ name: string; at?: number; volume?: number; frames?: number; loop?: boolean }> = ({
+  name, at = 0, volume = 1, frames, loop,
+}) => {
+  const level = React.useContext(SfxLevel);
+  if (!level || (frames !== undefined && frames < 1)) return null;
+  return (
+    <Sequence from={Math.max(0, Math.round(at))} durationInFrames={frames ? Math.round(frames) : undefined} layout="none">
+      <Audio src={staticFile(`sfx/${name}.wav`)} volume={Math.min(1, volume * level)} loop={loop} />
+    </Sequence>
+  );
+};
+
+// Key presses for as long as some text is typing out.
+const TypingSfx: React.FC<{ from: number; to: number; volume?: number }> = ({ from, to, volume = 0.5 }) =>
+  <Sfx name="typing" at={from} frames={to - from} volume={volume} loop />;
 
 const headline = (t: Theme, size: number): React.CSSProperties => ({
   fontFamily: t.display, fontWeight: t.displayWeight, fontSize: size, color: t.text,
@@ -220,6 +243,8 @@ export const IntroCard: React.FC<{ title: string; frames: number }> = ({ title, 
   }
   return (
     <AbsoluteFill style={{ justifyContent: "center", alignItems: "center", opacity: out }}>
+      <Sfx name="intro" volume={0.45} />
+      <TypingSfx from={4} to={4 + label.length * 1.2} volume={0.45} />
       <div style={{ position: "relative", padding: "70px 120px", maxWidth: 1500, textAlign: "center" }}>
         <Brackets size={46} color="rgba(108,196,240,0.6)" p={enter} />
         <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 16, ...monoLabel(t, 28, t.muted) }}>
@@ -263,6 +288,8 @@ export const ChapterCard: React.FC<{ number: number; title: string; frames: numb
     const typed = Math.floor(interpolate(frame, [4, 4 + label.length * 1.5], [0, label.length], clamp));
     return (
       <AbsoluteFill style={{ background: "rgba(10,11,13,0.9)", opacity: op, justifyContent: "center", alignItems: "center" }}>
+        <Sfx name="chapter" volume={0.25} />
+        <TypingSfx from={4} to={4 + label.length * 1.5} volume={0.4} />
         <div style={{ position: "relative", padding: "70px 120px", minWidth: 1100, textAlign: "center" }}>
           <Brackets size={46} color="rgba(108,196,240,0.6)" p={enter} />
           <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 16, ...monoLabel(t, 30, t.accent) }}>
@@ -357,6 +384,7 @@ const Panel: React.FC<{ children: React.ReactNode; frames: number; tag?: string;
   if (t.id === "evidence") {
     return (
       <AbsoluteFill style={{ padding: "120px 170px 250px", opacity: op }}>
+        <Sfx name="whoosh" volume={0.5} />
         <div style={{ flex: 1, display: "flex", position: "relative", transform: `translateY(${(1 - enter) * 30}px) scale(${0.98 + 0.02 * enter})` }}>
           <Window tag={tag ?? "exhibit"} file={file} style={{ flex: 1 }}>{children}</Window>
         </div>
@@ -392,6 +420,9 @@ export const QuoteCard: React.FC<{ speaker: string; role?: string; text: string;
     const inkC = "#24231F";
     return (
       <AbsoluteFill style={{ padding: "110px 0 240px", alignItems: "center", opacity: op }}>
+        <Sfx name="whoosh" volume={0.45} />
+        <TypingSfx from={8} to={Math.min(frames * 0.6, 8 + text.length * 1.1)} volume={0.35} />
+        <Sfx name="thud" at={Math.min(frames * 0.6, 8 + text.length * 1.1)} volume={0.3} />
         <div style={{ position: "relative", width: 1380, flex: 1, background: `radial-gradient(ellipse at 30% 20%, #E2DDD1, ${paper} 70%)`,
           boxShadow: "0 40px 90px rgba(0,0,0,0.6)", padding: "56px 90px", display: "flex", flexDirection: "column",
           transform: `translateY(${(1 - enter) * 40}px)` }}>
@@ -451,6 +482,56 @@ export const QuoteCard: React.FC<{ speaker: string; role?: string; text: string;
   );
 };
 
+// ---------- news clippings ----------
+
+// A headline cut from a news page and laid on the desk: real outlet, real headline, real date, with the
+// phrase that matters swept with a marker. Rebuilt in our look, not a screenshot, so it's always readable.
+export const ArticleCard: React.FC<{ outlet: string; headline: string; date?: string; highlight?: string; source?: string; frames: number }> = ({
+  outlet, headline, date, highlight, source, frames,
+}) => {
+  const t = useTheme();
+  const frame = useCurrentFrame();
+  const op = useInOut(frames);
+  const enter = useEnter(2);
+  const markAt = Math.min(frames * 0.45, 30);
+  const mark = interpolate(frame, [markAt, markAt + 14], [0, 1], { ...clamp, easing: ease });
+  const ink = "#24231F";
+  const i = highlight ? headline.toLowerCase().indexOf(highlight.toLowerCase()) : -1;
+  const before = i >= 0 ? headline.slice(0, i) : headline;
+  const hit = i >= 0 ? headline.slice(i, i + highlight!.length) : "";
+  const after = i >= 0 ? headline.slice(i + highlight!.length) : "";
+  const size = headline.length > 90 ? 64 : headline.length > 55 ? 76 : 88;
+  // A torn bottom edge, the same every time.
+  const teeth = Array.from({ length: 41 }, (_, k) => `${100 - (k / 40) * 100}% ${96 + random(`tear${k}`) * 4}%`).join(", ");
+  return (
+    <AbsoluteFill style={{ padding: "120px 0 250px", alignItems: "center", justifyContent: "center", opacity: op }}>
+      <Sfx name="whoosh" volume={0.45} />
+      {hit ? <Sfx name="highlight" at={markAt} volume={0.5} /> : null}
+      <div style={{ position: "relative", width: 1360, transform: `translateY(${(1 - enter) * 40}px) rotate(${-1.2 + 0.4 * enter}deg)`,
+        filter: "drop-shadow(0 40px 60px rgba(0,0,0,0.6))" }}>
+        <div style={{ position: "relative", background: "radial-gradient(ellipse at 30% 20%, #E2DDD1, #D6D0C2 70%)", padding: "48px 80px 90px",
+          clipPath: `polygon(0 0, 100% 0, ${teeth})` }}>
+          <AbsoluteFill style={{ backgroundImage: NOISE(0.2, 0.8), opacity: 0.6 }} />
+          <div style={{ position: "relative", display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 40 }}>
+            <div style={{ fontFamily: SERIF, fontWeight: 900, fontSize: 46, color: ink, letterSpacing: 0.5 }}>{outlet}</div>
+            {date ? <div style={{ ...monoLabel(t, 22, "#5E5A52"), letterSpacing: 3 }}>{date}</div> : null}
+          </div>
+          <div style={{ position: "relative", borderTop: `3px solid ${ink}`, borderBottom: `1px solid ${ink}`, height: 5, margin: "16px 0 34px", opacity: 0.8 }} />
+          <div style={{ position: "relative", fontFamily: SERIF, fontWeight: 700, fontSize: size, lineHeight: 1.12, color: ink, textWrap: "balance" } as React.CSSProperties}>
+            {before}
+            {hit ? (
+              <span style={{ backgroundImage: `linear-gradient(transparent 52%, ${t.accent}66 52%, ${t.accent}66 94%, transparent 94%)`,
+                backgroundRepeat: "no-repeat", backgroundSize: `${mark * 100}% 100%`, boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone" }}>{hit}</span>
+            ) : null}
+            {after}
+          </div>
+        </div>
+        <SourceTag text={source} onPaper />
+      </div>
+    </AbsoluteFill>
+  );
+};
+
 // ---------- charts ----------
 
 // `target` is the final value, so a number that ends whole never shows decimals mid-animation.
@@ -496,6 +577,8 @@ const BarChart: React.FC<{ spec: ChartSpec }> = ({ spec }) => {
   if (t.id === "evidence") {
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: rowH * 0.3, borderLeft: "1px solid rgba(255,255,255,0.25)", paddingLeft: 0, marginLeft: 420 }}>
+        {spec.values.map((_, i) => <Sfx key={`s${i}`} name="blip" at={10 + i * 6} volume={0.25} />)}
+        {spec.highlight != null && spec.highlight >= 0 && spec.highlight < n ? <Sfx name="thud" at={34 + spec.highlight * 6} volume={0.28} /> : null}
         {spec.values.map((v, i) => {
           const p = interpolate(frame, [10 + i * 6, 40 + i * 6], [0, 1], { ...clamp, easing: ease });
           const hi = spec.highlight === i;
@@ -548,6 +631,7 @@ const BigNumber: React.FC<{ spec: ChartSpec }> = ({ spec }) => {
     const enter = useEnter(2);
     return (
       <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center" }}>
+        <Sfx name="count" at={6} volume={0.45} />
         <div style={{ ...monoLabel(t, 22), marginBottom: 20 }}>{spec.title}</div>
         <div style={{ position: "relative", padding: "6px 60px" }}>
           <Brackets size={36} color="rgba(108,196,240,0.55)" p={enter} />
@@ -582,6 +666,8 @@ const Comparison: React.FC<{ spec: ChartSpec }> = ({ spec }) => {
   const frame = useCurrentFrame();
   return (
     <div style={{ flex: 1, display: "flex", justifyContent: "space-around", alignItems: "center" }}>
+      {spec.values.slice(0, 3).map((_, i) => <Sfx key={`s${i}`} name="count" at={8 + i * 14} volume={0.3} />)}
+      {spec.highlight != null && spec.highlight >= 0 && spec.highlight < 3 ? <Sfx name="thud" at={50 + spec.highlight * 14} volume={0.25} /> : null}
       {spec.values.slice(0, 3).map((v, i) => {
         const p = interpolate(frame, [8 + i * 14, 50 + i * 14], [0, 1], { ...clamp, easing: ease });
         return (
@@ -605,6 +691,7 @@ const Timeline: React.FC<{ spec: ChartSpec; frames: number }> = ({ spec, frames 
     return (
       <div style={{ position: "relative", display: "flex", flexDirection: "column", gap, paddingLeft: 8 }}>
         <div style={{ position: "absolute", left: 18, top: 20, bottom: 20, width: 1, background: "rgba(255,255,255,0.2)" }} />
+        {spec.labels.map((_, i) => <Sfx key={`s${i}`} name={spec.highlight === i ? "thud" : "blip"} at={8 + i * step} volume={spec.highlight === i ? 0.25 : 0.25} />)}
         {spec.labels.map((label, i) => {
           const p = interpolate(frame, [8 + i * step, 22 + i * step], [0, 1], clamp);
           const [date, ...rest] = label.split("|");
@@ -647,6 +734,7 @@ const Statement: React.FC<{ spec: ChartSpec }> = ({ spec }) => {
   const bar = useEnter(4);
   return (
     <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center" }}>
+      <Sfx name="thud" at={8} volume={0.2} />
       <div style={{ width: 220 * bar, height: 8, background: t.accent, marginBottom: 40 }} />
       <div style={{ ...headline(t, 92), maxWidth: 1500 }}>{spec.title}</div>
       {spec.subtitle ? <div style={{ fontFamily: t.body, fontSize: 40, color: t.muted, marginTop: 24 }}>{spec.subtitle}</div> : null}
@@ -716,6 +804,9 @@ const TaskRun: React.FC<{ task: DemoTask; model: string; frames: number; delay: 
   const tag = messy ? t.accent : t.accent2;
   return (
     <Window tag={`chat / ${messy ? "messy" : "clean"} brief`} file={model} style={{ flex: 1, minWidth: 0 }} bodyStyle={{ padding: "26px 34px", gap: 16 }}>
+      <TypingSfx from={delay + 28} to={delay + typeEnd} volume={0.22} />
+      {task.checks.slice(0, 4).map((c, i) => <Sfx key={`s${i}`} name={c.passed ? "check" : "miss"} at={delay + checksStart + i * 7} volume={0.2} />)}
+      <Sfx name={task.send === false ? "thud" : "blip"} at={delay + checksStart + 30} volume={task.send === false ? 0.28 : 0.3} />
       <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
         <span style={{ ...monoLabel(t, 18, tag), border: `1.5px solid ${tag}`, padding: "2px 10px", borderRadius: 3 }}>{task.version}</span>
         <span style={{ ...monoLabel(t, 18) }}>~{humanTime(task.human_minutes)} for a person</span>
@@ -768,6 +859,7 @@ const Scorecard: React.FC<{ demo: DemoResult }> = ({ demo }) => {
   const cols = "1fr 150px 130px 230px 220px";
   return (
     <Window tag="scorecard" file={`${slug(demo.title)}.csv`} style={{ flex: 1 }} bodyStyle={{ padding: "40px 60px" }}>
+      {demo.tasks.map((x, i) => <Sfx key={`s${i}`} name={x.send === false ? "thud" : "blip"} at={6 + i * 6} volume={x.send === false ? 0.25 : 0.28} />)}
       <div style={{ ...headline(t, 64), letterSpacing: 1.5 }}>{demo.title}</div>
       <div style={{ ...monoLabel(t, 20), marginTop: 10, marginBottom: 30 }}>{demo.job} · tested on {demo.model}</div>
       <div style={{ display: "grid", gridTemplateColumns: cols, gap: "0 24px", ...monoLabel(t, 18), paddingBottom: 12,
@@ -813,6 +905,8 @@ export const DemoReplay: React.FC<{ demo: DemoResult; frames: number }> = ({ dem
   const cardIn = interpolate(frame, [split, split + 12], [0, 1], clamp);
   return (
     <AbsoluteFill style={{ padding: "110px 120px 230px", opacity: op }}>
+      <Sfx name="whoosh" volume={0.5} />
+      <Sfx name="whoosh" at={split} volume={0.4} />
       {!showCard ? (
         <div style={{ flex: 1, minHeight: 0, display: "flex", gap: 36, transform: `translateY(${(1 - enter) * 30}px)`,
           opacity: interpolate(frame, [split - 10, split], [1, 0], clamp) }}>
@@ -841,6 +935,7 @@ export const Footage: React.FC<{ src: string; frames: number }> = ({ src, frames
   if (t.footage === "window") {
     return (
       <AbsoluteFill style={{ opacity: op, alignItems: "center", paddingTop: 100 }}>
+        <Sfx name="whoosh" volume={0.15} />
         <div style={{ transform: `translateY(${(1 - enter) * 30}px) scale(${0.98 + 0.02 * enter})` }}>
           <Window tag="footage" file={src.split("/").pop()} style={{ width: 1320, height: 800 }} bodyStyle={{ padding: 0 }}>
             <div style={{ width: "100%", height: "100%", overflow: "hidden", filter: "saturate(0.6) contrast(1.05) brightness(0.9)" }}>

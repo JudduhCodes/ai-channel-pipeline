@@ -19,7 +19,8 @@ export type ChartSpec = {
 export type Overlay =
   | { kind: "quote"; start: number; end: number; speaker: string; role?: string; text: string; source?: string }
   | { kind: "chart"; start: number; end: number; chart: ChartSpec }
-  | { kind: "demo"; start: number; end: number; text: string; demo?: DemoResult };
+  | { kind: "demo"; start: number; end: number; text: string; demo?: DemoResult }
+  | { kind: "article"; start: number; end: number; outlet: string; headline: string; date?: string; highlight?: string; source?: string };
 
 // A real test run by `python -m pipeline demo`, replayed on screen.
 export type DemoTask = {
@@ -45,6 +46,7 @@ export type Scenes = {
   audio: string; // file name inside the public folder
   duration: number; // seconds
   intro?: number; // seconds of title card before the narration starts
+  sfx?: number; // sound effect level, 0 (off) to 1
   captions: Caption[];
   chapters: Chapter[];
   overlays: Overlay[];

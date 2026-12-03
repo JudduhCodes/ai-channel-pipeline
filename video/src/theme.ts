@@ -25,6 +25,9 @@ const F = {
   jetbrains: jetbrains("normal", { weights: ["400", "500", "700"], ...latin }).fontFamily,
 };
 
+// Newspaper headlines on clippings.
+export const SERIF = F.playfair;
+
 export type Theme = {
   id: string;
   dark: boolean;
