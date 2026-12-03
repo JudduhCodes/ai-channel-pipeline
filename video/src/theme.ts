@@ -8,6 +8,8 @@ import { loadFont as playfair } from "@remotion/google-fonts/PlayfairDisplay";
 import { loadFont as franklin } from "@remotion/google-fonts/LibreFranklin";
 import { loadFont as anton } from "@remotion/google-fonts/Anton";
 import { loadFont as grotesk } from "@remotion/google-fonts/SpaceGrotesk";
+import { loadFont as barlow } from "@remotion/google-fonts/BarlowCondensed";
+import { loadFont as jetbrains } from "@remotion/google-fonts/JetBrainsMono";
 
 const latin = { subsets: ["latin" as const] };
 const F = {
@@ -19,6 +21,8 @@ const F = {
   franklin: franklin("normal", { weights: ["400", "600", "800"], ...latin }).fontFamily,
   anton: anton("normal", { weights: ["400"], ...latin }).fontFamily,
   grotesk: grotesk("normal", { weights: ["400", "500", "700"], ...latin }).fontFamily,
+  barlow: barlow("normal", { weights: ["500", "600", "700"], ...latin }).fontFamily,
+  jetbrains: jetbrains("normal", { weights: ["400", "500", "700"], ...latin }).fontFamily,
 };
 
 export type Theme = {
@@ -36,10 +40,10 @@ export type Theme = {
   tracking: number; // headline letter spacing
   body: string;
   mono: string;
-  texture: "glow" | "paper" | "newsprint" | "grain";
+  texture: "glow" | "paper" | "newsprint" | "grain" | "grid";
   caption: "dim" | "highlighter" | "underline" | "kinetic";
   captionFont: "display" | "body";
-  footage: "fullbleed" | "photo" | "mono";
+  footage: "fullbleed" | "photo" | "mono" | "window";
   chapterLabel: (n: number) => string;
   radius: number;
 };
@@ -47,6 +51,14 @@ export type Theme = {
 const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
 export const themes: Record<string, Theme> = {
+  // JD's direction (Dec 3): the case-file idea on a dark, techy desk. Grid and crosshairs,
+  // evidence in windows and on paper, condensed capitals, cyan for data, red for what matters.
+  evidence: {
+    id: "evidence", dark: true, base: "#0E1012", text: "#E8E5DE", muted: "#7E838A", accent: "#E5484D", accent2: "#6CC4F0",
+    ink: "#3C6D8E", display: F.barlow, displayWeight: 700, upper: true, tracking: 1, body: F.plexSans, mono: F.jetbrains,
+    texture: "grid", caption: "dim", captionFont: "body", footage: "window",
+    chapterLabel: (n) => `Exhibit ${letters[(n - 1) % 26]}`, radius: 6,
+  },
   // The first test look. Kept for comparison.
   midnight: {
     id: "midnight", dark: true, base: "#0B1220", text: "#F3F5F9", muted: "#93A0B8", accent: "#4FD1C5", accent2: "#F6AD55",
@@ -76,7 +88,7 @@ export const themes: Record<string, Theme> = {
   },
 };
 
-export const ThemeContext = createContext<Theme>(themes.casefile);
+export const ThemeContext = createContext<Theme>(themes.evidence);
 export const useTheme = () => useContext(ThemeContext);
 export const ThemeProvider: React.FC<{ id?: string; children: React.ReactNode }> = ({ id, children }) =>
-  React.createElement(ThemeContext.Provider, { value: themes[id ?? ""] ?? themes.casefile }, children);
+  React.createElement(ThemeContext.Provider, { value: themes[id ?? ""] ?? themes.evidence }, children);

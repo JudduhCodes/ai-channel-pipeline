@@ -1,6 +1,6 @@
 import React from "react";
 import { AbsoluteFill, Audio, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
-import { Background, CaptionText, ChapterCard, ChartCard, DemoCard, Footage, QuoteCard } from "./components";
+import { Background, CaptionText, Hud, ChapterCard, ChartCard, DemoCard, Footage, QuoteCard } from "./components";
 import { ThemeProvider, themes } from "./theme";
 import type { Scenes } from "./types";
 
@@ -11,17 +11,19 @@ const Video: React.FC<Scenes> = (props) => {
   const { fps } = useVideoConfig();
   const t = frame / fps;
   const f = (s: number) => Math.round(s * fps);
-  const theme = themes[props.style ?? ""] ?? themes.casefile;
+  const theme = themes[props.style ?? ""] ?? themes.evidence;
 
   const overlayNow = props.overlays.some((o) => t >= o.start && t < o.end);
   const footageNow = (props.broll ?? []).some((b) => t >= b.start && t < b.end);
   const chapterNow = props.chapters.some((c) => c.number > 0 && t >= c.start && t < c.start + CHAPTER_CARD_SECONDS);
   const caption = props.captions.find((c) => t >= c.start && t < c.end);
-  const compact = overlayNow || (footageNow && theme.footage === "photo");
+  const compact = overlayNow || (footageNow && (theme.footage === "photo" || theme.footage === "window"));
+  const chapter = [...props.chapters].reverse().find((c) => t >= c.start);
 
   return (
     <AbsoluteFill style={{ backgroundColor: theme.base }}>
       <Background />
+      <Hud chapter={chapter} channel={props.channel} />
       {props.audio ? <Audio src={staticFile(props.audio)} /> : null}
 
       {(props.broll ?? []).map((b, i) => {

@@ -32,6 +32,53 @@ const NOISE = (opacity: number, freq = 0.9) =>
     `<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='${freq}' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 ${opacity} 0'/></filter><rect width='100%' height='100%' filter='url(#n)'/></svg>`,
   )}")`;
 
+const CROSS = `url("data:image/svg+xml;utf8,${encodeURIComponent(
+  "<svg xmlns='http://www.w3.org/2000/svg' width='384' height='384'><path d='M12 4v16M4 12h16' stroke='rgba(255,255,255,0.2)' stroke-width='1.5'/></svg>",
+)}")`;
+
+// Thin corner brackets, like a camera viewfinder.
+export const Brackets: React.FC<{ inset?: number; size?: number; color?: string; p?: number }> = ({ inset = 0, size = 34, color, p = 1 }) => {
+  const c = color ?? "rgba(255,255,255,0.35)";
+  const s = size * p;
+  const corner = (pos: React.CSSProperties, b: React.CSSProperties) => (
+    <div style={{ position: "absolute", width: s, height: s, ...pos, ...b }} />
+  );
+  const line = `2px solid ${c}`;
+  return (
+    <div style={{ position: "absolute", inset, pointerEvents: "none", opacity: p }}>
+      {corner({ left: 0, top: 0 }, { borderLeft: line, borderTop: line })}
+      {corner({ right: 0, top: 0 }, { borderRight: line, borderTop: line })}
+      {corner({ left: 0, bottom: 0 }, { borderLeft: line, borderBottom: line })}
+      {corner({ right: 0, bottom: 0 }, { borderRight: line, borderBottom: line })}
+    </div>
+  );
+};
+
+const monoLabel = (t: Theme, size = 22, color?: string): React.CSSProperties => ({
+  fontFamily: t.mono, fontSize: size, letterSpacing: size * 0.18, textTransform: "uppercase", color: color ?? t.muted, fontWeight: 500,
+});
+
+// The frame around the whole video in the evidence style: case number, current exhibit, a recording dot.
+export const Hud: React.FC<{ chapter?: { number: number; title: string }; channel: string }> = ({ chapter, channel }) => {
+  const t = useTheme();
+  const frame = useCurrentFrame();
+  if (t.id !== "evidence") return null;
+  const blink = Math.floor(frame / 24) % 2 === 0 ? 1 : 0.25;
+  const where = chapter && chapter.number > 0 ? `${t.chapterLabel(chapter.number)} / ${chapter.title}` : "Case open";
+  return (
+    <AbsoluteFill style={{ pointerEvents: "none" }}>
+      <Brackets inset={22} size={28} color="rgba(255,255,255,0.22)" />
+      <div style={{ position: "absolute", left: 56, top: 44, display: "flex", alignItems: "center", gap: 14, ...monoLabel(t, 20, "rgba(232,229,222,0.7)") }}>
+        <div style={{ width: 10, height: 10, borderRadius: 5, background: t.accent, opacity: blink, boxShadow: `0 0 10px ${t.accent}` }} />
+        On record
+      </div>
+      <div style={{ position: "absolute", right: 56, top: 44, maxWidth: 1000, textAlign: "right", whiteSpace: "nowrap", overflow: "hidden",
+        textOverflow: "ellipsis", ...monoLabel(t, 20, "rgba(232,229,222,0.45)") }}>{where}</div>
+      <div style={{ position: "absolute", left: 56, bottom: 40, ...monoLabel(t, 18, "rgba(232,229,222,0.22)") }}>{channel}</div>
+    </AbsoluteFill>
+  );
+};
+
 export const Background: React.FC = () => {
   const t = useTheme();
   const frame = useCurrentFrame();
@@ -59,6 +106,20 @@ export const Background: React.FC = () => {
         />
         <div style={{ position: "absolute", left: 80, right: 80, top: 56, height: 6, background: t.ink }} />
         <div style={{ position: "absolute", left: 80, right: 80, top: 68, height: 2, background: t.ink }} />
+      </AbsoluteFill>
+    );
+  }
+  if (t.texture === "grid") {
+    const flicker = 0.85 + 0.15 * random(`f${Math.floor(frame / 3)}`);
+    return (
+      <AbsoluteFill style={{ background: t.base }}>
+        <AbsoluteFill style={{ background: "radial-gradient(ellipse at 50% 35%, rgba(108,196,240,0.07), transparent 60%)" }} />
+        <AbsoluteFill style={{ backgroundImage:
+          "linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px)",
+          backgroundSize: "96px 96px", backgroundPosition: "-1px -1px" }} />
+        <AbsoluteFill style={{ backgroundImage: CROSS, backgroundSize: "384px 384px", backgroundPosition: "-12px -12px", opacity: 0.9 * flicker }} />
+        <AbsoluteFill style={{ backgroundImage: NOISE(0.25, 0.9), opacity: 0.35 }} />
+        <AbsoluteFill style={{ background: "radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,0.55))" }} />
       </AbsoluteFill>
     );
   }
@@ -166,6 +227,24 @@ export const ChapterCard: React.FC<{ number: number; title: string; frames: numb
       </AbsoluteFill>
     );
   }
+  if (t.id === "evidence") {
+    const frame = useCurrentFrame();
+    const typed = Math.floor(interpolate(frame, [4, 4 + label.length * 1.5], [0, label.length], clamp));
+    return (
+      <AbsoluteFill style={{ background: "rgba(10,11,13,0.9)", opacity: op, justifyContent: "center", alignItems: "center" }}>
+        <div style={{ position: "relative", padding: "70px 120px", minWidth: 1100, textAlign: "center" }}>
+          <Brackets size={46} color="rgba(108,196,240,0.6)" p={enter} />
+          <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 16, ...monoLabel(t, 30, t.accent) }}>
+            <div style={{ width: 12, height: 12, borderRadius: 6, background: t.accent, boxShadow: `0 0 12px ${t.accent}` }} />
+            {label.slice(0, typed)}
+          </div>
+          <div style={{ height: 1, background: "rgba(255,255,255,0.25)", margin: "30px auto 34px", width: `${80 * late}%` }} />
+          <div style={{ ...headline(t, 128), letterSpacing: 2, opacity: late, transform: `translateY(${(1 - late) * 20}px)`,
+            textShadow: "0 0 40px rgba(108,196,240,0.25)" }}>{title}</div>
+        </div>
+      </AbsoluteFill>
+    );
+  }
   if (t.id === "newsprint") {
     return (
       <AbsoluteFill style={{ background: t.base, opacity: op, justifyContent: "center", padding: "0 180px" }}>
@@ -194,9 +273,18 @@ export const ChapterCard: React.FC<{ number: number; title: string; frames: numb
 
 // ---------- panels, sources ----------
 
-export const SourceTag: React.FC<{ text?: string }> = ({ text }) => {
+export const SourceTag: React.FC<{ text?: string; onPaper?: boolean }> = ({ text, onPaper }) => {
   const t = useTheme();
   if (!text) return null;
+  if (t.id === "evidence") {
+    return (
+      <div style={{ position: "absolute", left: onPaper ? 90 : 64, bottom: 34, display: "flex", alignItems: "center", gap: 14, whiteSpace: "nowrap",
+        ...monoLabel(t, 19, onPaper ? "#6E6A61" : "rgba(232,229,222,0.55)"), letterSpacing: 2 }}>
+        <div style={{ width: 3, height: 30, background: t.accent2 }} />
+        Source · {text}
+      </div>
+    );
+  }
   return (
     <div style={{ position: "absolute", right: t.id === "casefile" ? 40 : 0, bottom: t.id === "casefile" ? 24 : 10, textAlign: "right",
       fontFamily: t.id === "casefile" ? t.display : t.body, fontSize: 24,
@@ -206,10 +294,44 @@ export const SourceTag: React.FC<{ text?: string }> = ({ text }) => {
   );
 };
 
-const Panel: React.FC<{ children: React.ReactNode; frames: number }> = ({ children, frames }) => {
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 32);
+
+// A dark app window with a title bar, as in JD's reference.
+const Window: React.FC<{ tag: string; file?: string; children: React.ReactNode; style?: React.CSSProperties; bodyStyle?: React.CSSProperties }> = ({
+  tag, file, children, style, bodyStyle,
+}) => {
+  const t = useTheme();
+  return (
+    <div style={{ background: "rgba(21,23,26,0.94)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: t.radius,
+      boxShadow: "0 30px 80px rgba(0,0,0,0.55)", display: "flex", flexDirection: "column", overflow: "hidden", ...style }}>
+      <div style={{ height: 58, flexShrink: 0, display: "flex", alignItems: "center", padding: "0 26px", gap: 14,
+        borderBottom: "1px solid rgba(255,255,255,0.08)", background: "rgba(255,255,255,0.02)" }}>
+        <div style={{ width: 9, height: 9, borderRadius: 5, background: "#3DD68C" }} />
+        <div style={{ ...monoLabel(t, 19, "rgba(232,229,222,0.8)"), letterSpacing: 1, textTransform: "lowercase" }}>{tag}</div>
+        <div style={{ flex: 1 }} />
+        {file ? <div style={{ fontFamily: t.mono, fontSize: 18, color: "rgba(232,229,222,0.3)" }}>{file}</div> : null}
+        <div style={{ display: "flex", gap: 7, marginLeft: 14 }}>
+          {[0, 1, 2].map((i) => <div key={i} style={{ width: 11, height: 11, borderRadius: 6, border: "1.5px solid rgba(255,255,255,0.25)" }} />)}
+        </div>
+      </div>
+      <div style={{ flex: 1, position: "relative", display: "flex", flexDirection: "column", padding: "48px 64px", ...bodyStyle }}>{children}</div>
+    </div>
+  );
+};
+
+const Panel: React.FC<{ children: React.ReactNode; frames: number; tag?: string; file?: string }> = ({ children, frames, tag, file }) => {
   const t = useTheme();
   const op = useInOut(frames);
   const enter = useEnter();
+  if (t.id === "evidence") {
+    return (
+      <AbsoluteFill style={{ padding: "120px 170px 250px", opacity: op }}>
+        <div style={{ flex: 1, display: "flex", position: "relative", transform: `translateY(${(1 - enter) * 30}px) scale(${0.98 + 0.02 * enter})` }}>
+          <Window tag={tag ?? "exhibit"} file={file} style={{ flex: 1 }}>{children}</Window>
+        </div>
+      </AbsoluteFill>
+    );
+  }
   const sheet: React.CSSProperties = t.id === "casefile"
     ? { background: "#FBF8F0", boxShadow: "0 18px 40px rgba(60,40,10,0.25)", padding: "60px 70px 90px", transform: `rotate(${-0.6 + 0.6 * enter}deg)` }
     : t.id === "newsprint"
@@ -233,6 +355,36 @@ export const QuoteCard: React.FC<{ speaker: string; role?: string; text: string;
   const shown = Math.floor(interpolate(frame, [8, Math.min(frames * 0.6, 8 + text.length * 1.1)], [0, text.length], clamp));
   const enter = useEnter(4);
   const stamp = useEnter(Math.min(frames * 0.6, 8 + text.length * 1.1));
+  if (t.id === "evidence") {
+    const op = useInOut(frames);
+    const paper = "#D6D0C2";
+    const inkC = "#24231F";
+    return (
+      <AbsoluteFill style={{ padding: "110px 0 240px", alignItems: "center", opacity: op }}>
+        <div style={{ position: "relative", width: 1380, flex: 1, background: `radial-gradient(ellipse at 30% 20%, #E2DDD1, ${paper} 70%)`,
+          boxShadow: "0 40px 90px rgba(0,0,0,0.6)", padding: "56px 90px", display: "flex", flexDirection: "column",
+          transform: `translateY(${(1 - enter) * 40}px)` }}>
+          <AbsoluteFill style={{ backgroundImage: NOISE(0.18, 0.8), opacity: 0.6 }} />
+          <div style={{ ...monoLabel(t, 20, "#77736A") }}>Transcript / on the record</div>
+          <div style={{ height: 1, background: "rgba(0,0,0,0.18)", margin: "18px 0 0" }} />
+          <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center" }}>
+            <div style={{ fontFamily: t.mono, fontWeight: 500, fontSize: 54, lineHeight: 1.35, color: inkC, maxWidth: 1180 }}>
+              <span>“{text.slice(0, shown)}</span>
+              <span style={{ opacity: 0 }}>{text.slice(shown)}</span>
+              <span style={{ opacity: shown >= text.length ? 1 : 0 }}>”</span>
+            </div>
+            <div style={{ height: 1, background: "rgba(0,0,0,0.18)", margin: "40px 0 22px", width: 420 * enter }} />
+            <div style={{ ...monoLabel(t, 28, inkC), fontWeight: 700, opacity: enter }}>{speaker}</div>
+            {role ? <div style={{ ...monoLabel(t, 22, "#6E6A61"), marginTop: 8, opacity: enter }}>{role}</div> : null}
+          </div>
+          <div style={{ position: "absolute", right: 70, top: 44, padding: "6px 18px", border: `4px solid ${t.accent}`, color: t.accent,
+            fontFamily: t.mono, fontWeight: 700, fontSize: 26, letterSpacing: 5, transform: `rotate(6deg) scale(${1.6 - 0.6 * stamp})`,
+            opacity: stamp * 0.85 }}>VERIFIED</div>
+          <SourceTag text={source} onPaper />
+        </div>
+      </AbsoluteFill>
+    );
+  }
   const font = t.id === "casefile" ? t.mono : t.id === "signal" ? t.display : t.display;
   const size = t.id === "signal" ? 92 : t.id === "newsprint" ? 78 : 58;
   return (
@@ -278,6 +430,14 @@ const fmt = (v: number, spec: ChartSpec, target: number = v) => {
 
 const ChartHeader: React.FC<{ spec: ChartSpec }> = ({ spec }) => {
   const t = useTheme();
+  if (t.id === "evidence") {
+    return (
+      <div style={{ marginBottom: 44 }}>
+        <div style={{ ...headline(t, 70), letterSpacing: 1.5 }}>{spec.title}</div>
+        {spec.subtitle ? <div style={{ ...monoLabel(t, 22), marginTop: 12 }}>{spec.subtitle}</div> : null}
+      </div>
+    );
+  }
   return (
     <div style={{ marginBottom: 50 }}>
       <div style={headline(t, t.id === "signal" ? 84 : 58)}>{spec.title}</div>
@@ -288,7 +448,9 @@ const ChartHeader: React.FC<{ spec: ChartSpec }> = ({ spec }) => {
 
 const numberStyle = (t: Theme, size: number, hi: boolean): React.CSSProperties => ({
   fontFamily: t.id === "newsprint" ? t.display : t.id === "casefile" ? t.display : t.display,
-  fontWeight: t.id === "signal" ? 400 : 800, fontSize: size, color: hi ? t.accent : t.text, letterSpacing: t.id === "signal" ? 0 : -2,
+  fontWeight: t.id === "signal" ? 400 : t.id === "evidence" ? 700 : 800, fontSize: size, color: hi ? t.accent : t.text,
+  letterSpacing: t.id === "signal" || t.id === "evidence" ? 0 : -2,
+  ...(t.id === "evidence" && hi ? { textShadow: `0 0 30px ${t.accent}66` } : {}),
 });
 
 const BarChart: React.FC<{ spec: ChartSpec }> = ({ spec }) => {
@@ -297,6 +459,27 @@ const BarChart: React.FC<{ spec: ChartSpec }> = ({ spec }) => {
   const max = Math.max(...spec.values.map(Math.abs), 1);
   const n = spec.values.length;
   const rowH = Math.min(110, 520 / Math.max(n, 1));
+  if (t.id === "evidence") {
+    return (
+      <div style={{ display: "flex", flexDirection: "column", gap: rowH * 0.3, borderLeft: "1px solid rgba(255,255,255,0.25)", paddingLeft: 0, marginLeft: 420 }}>
+        {spec.values.map((v, i) => {
+          const p = interpolate(frame, [10 + i * 6, 40 + i * 6], [0, 1], { ...clamp, easing: ease });
+          const hi = spec.highlight === i;
+          const c = hi ? t.accent : t.accent2;
+          return (
+            <div key={i} style={{ display: "flex", alignItems: "center", height: rowH * 0.72, position: "relative" }}>
+              <div style={{ position: "absolute", right: "100%", width: 400, paddingRight: 28, textAlign: "right",
+                ...monoLabel(t, 22, hi ? t.text : t.muted), letterSpacing: 1.5, lineHeight: 1.3 }}>{spec.labels[i]}</div>
+              <div style={{ height: rowH * 0.62, width: `${(Math.abs(v) / max) * 74 * p}%`, minWidth: 3,
+                background: `linear-gradient(90deg, ${c}22, ${c}88)`, borderRight: `3px solid ${c}`,
+                boxShadow: hi ? `0 0 30px ${c}44` : undefined }} />
+              <div style={{ ...numberStyle(t, 52, hi), color: hi ? t.accent : t.text, marginLeft: 24, opacity: p }}>{fmt(v * p, spec, v)}</div>
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: rowH * 0.28 }}>
       {spec.values.map((v, i) => {
@@ -326,6 +509,21 @@ const BigNumber: React.FC<{ spec: ChartSpec }> = ({ spec }) => {
   const p = interpolate(frame, [6, 50], [0, 1], { ...clamp, easing: ease });
   const circle = interpolate(frame, [40, 62], [0, 1], clamp);
   const v = spec.values[0] ?? 0;
+  if (t.id === "evidence") {
+    const enter = useEnter(2);
+    return (
+      <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center" }}>
+        <div style={{ ...monoLabel(t, 22), marginBottom: 20 }}>{spec.title}</div>
+        <div style={{ position: "relative", padding: "6px 60px" }}>
+          <Brackets size={36} color="rgba(108,196,240,0.55)" p={enter} />
+          <div style={{ ...numberStyle(t, 250, false), color: t.accent2, lineHeight: 1, textShadow: "0 0 50px rgba(108,196,240,0.45)" }}>{fmt(v * p, spec, v)}</div>
+        </div>
+        <div style={{ fontFamily: t.body, fontSize: 44, color: t.text, fontWeight: 500, textAlign: "center", maxWidth: 1300, marginTop: 34, opacity: circle }}>
+          {spec.labels[0] ?? spec.title}
+        </div>
+      </div>
+    );
+  }
   return (
     <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", alignItems: t.id === "newsprint" ? "flex-start" : "center" }}>
       <div style={{ position: "relative" }}>
@@ -367,6 +565,28 @@ const Timeline: React.FC<{ spec: ChartSpec; frames: number }> = ({ spec, frames 
   const frame = useCurrentFrame();
   const n = spec.labels.length;
   const step = Math.max(6, Math.min(24, (frames * 0.6) / Math.max(n, 1)));
+  if (t.id === "evidence") {
+    const gap = Math.max(10, 40 - n * 3);
+    return (
+      <div style={{ position: "relative", display: "flex", flexDirection: "column", gap, paddingLeft: 8 }}>
+        <div style={{ position: "absolute", left: 18, top: 20, bottom: 20, width: 1, background: "rgba(255,255,255,0.2)" }} />
+        {spec.labels.map((label, i) => {
+          const p = interpolate(frame, [8 + i * step, 22 + i * step], [0, 1], clamp);
+          const [date, ...rest] = label.split("|");
+          const hi = spec.highlight === i;
+          const c = hi ? t.accent : t.accent2;
+          return (
+            <div key={i} style={{ display: "flex", alignItems: "center", gap: 40, opacity: p, transform: `translateX(${(1 - p) * -24}px)` }}>
+              <div style={{ width: 20, height: 20, borderRadius: 10, border: `2px solid ${c}`, background: hi ? c : t.base, flexShrink: 0,
+                boxShadow: `0 0 14px ${c}88`, position: "relative", zIndex: 1 }} />
+              <div style={{ width: 230, ...monoLabel(t, 26, c), letterSpacing: 2 }}>{date.trim()}</div>
+              <div style={{ fontFamily: t.body, fontSize: 36, color: hi ? t.text : "rgba(232,229,222,0.8)", fontWeight: hi ? 600 : 400 }}>{rest.join("|").trim()}</div>
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
   return (
     <div style={{ position: "relative", display: "flex", flexDirection: "column", gap: Math.max(10, 40 - n * 3) }}>
       {spec.labels.map((label, i) => {
@@ -400,7 +620,8 @@ const Statement: React.FC<{ spec: ChartSpec }> = ({ spec }) => {
 };
 
 export const ChartCard: React.FC<{ spec: ChartSpec; frames: number }> = ({ spec, frames }) => (
-  <Panel frames={frames}>
+  <Panel frames={frames} tag={spec.kind === "timeline" ? "timeline" : spec.kind === "statement" ? "finding" : "recorded values"}
+    file={`${slug(spec.title)}.${spec.kind === "timeline" ? "log" : "csv"}`}>
     {spec.kind === "big_number" || spec.kind === "statement" ? null : <ChartHeader spec={spec} />}
     {spec.kind === "statement" ? <Statement spec={spec} /> : null}
     {spec.kind === "bar" ? <BarChart spec={spec} /> : null}
@@ -415,7 +636,7 @@ export const ChartCard: React.FC<{ spec: ChartSpec; frames: number }> = ({ spec,
 export const DemoCard: React.FC<{ text: string; frames: number }> = ({ text, frames }) => {
   const t = useTheme();
   return (
-    <Panel frames={frames}>
+    <Panel frames={frames} tag="demo" file="screen-recording.mp4">
       <div style={{ flex: 1, border: `4px dashed ${t.accent}`, display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", padding: 80 }}>
         <div style={{ fontFamily: t.body, fontSize: 34, color: t.accent, letterSpacing: 6, fontWeight: 700 }}>DEMO GOES HERE</div>
         <div style={{ fontFamily: t.body, fontSize: 48, color: t.text, textAlign: "center", marginTop: 30, maxWidth: 1300 }}>{text}</div>
@@ -435,6 +656,19 @@ export const Footage: React.FC<{ src: string; frames: number }> = ({ src, frames
   const zoom = interpolate(frame, [0, frames], [1.0, 1.08]);
   const enter = useEnter();
   const video = <OffthreadVideo src={staticFile(src)} muted style={{ width: "100%", height: "100%", objectFit: "cover" }} />;
+  if (t.footage === "window") {
+    return (
+      <AbsoluteFill style={{ opacity: op, alignItems: "center", paddingTop: 100 }}>
+        <div style={{ transform: `translateY(${(1 - enter) * 30}px) scale(${0.98 + 0.02 * enter})` }}>
+          <Window tag="footage" file={src.split("/").pop()} style={{ width: 1320, height: 800 }} bodyStyle={{ padding: 0 }}>
+            <div style={{ width: "100%", height: "100%", overflow: "hidden", filter: "saturate(0.6) contrast(1.05) brightness(0.9)" }}>
+              <div style={{ width: "100%", height: "100%", transform: `scale(${zoom})` }}>{video}</div>
+            </div>
+          </Window>
+        </div>
+      </AbsoluteFill>
+    );
+  }
   if (t.footage === "photo") {
     return (
       <AbsoluteFill style={{ opacity: op, alignItems: "center", paddingTop: 70 }}>

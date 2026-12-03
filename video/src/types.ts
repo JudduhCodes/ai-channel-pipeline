@@ -26,7 +26,7 @@ export type Broll = { start: number; end: number; src: string; query?: string };
 export type Scenes = {
   title: string;
   channel: string;
-  style?: string; // midnight, casefile, newsprint or signal
+  style?: string; // evidence, midnight, casefile, newsprint or signal
   audio: string; // file name inside the public folder
   duration: number; // seconds
   captions: Caption[];

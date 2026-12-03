@@ -51,4 +51,4 @@ voice:
 
 # Look of the videos (step 5). Options: casefile, newsprint, signal, midnight (the first test look).
 brand:
-  style: "casefile"   # provisional, JD picking on Dec 3 2026
+  style: "evidence"   # dark case file, built from JD's references (Dec 3 2026). Others: casefile, newsprint, signal, midnight
