@@ -1,22 +1,26 @@
 import React from "react";
 import { AbsoluteFill, Audio, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { Background, CaptionText, ChapterCard, ChartCard, DemoCard, Footage, QuoteCard } from "./components";
+import { ThemeProvider, themes } from "./theme";
 import type { Scenes } from "./types";
 
 const CHAPTER_CARD_SECONDS = 2.5;
 
-export const Main: React.FC<Scenes> = (props) => {
+const Video: React.FC<Scenes> = (props) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const t = frame / fps;
   const f = (s: number) => Math.round(s * fps);
+  const theme = themes[props.style ?? ""] ?? themes.casefile;
 
   const overlayNow = props.overlays.some((o) => t >= o.start && t < o.end);
+  const footageNow = (props.broll ?? []).some((b) => t >= b.start && t < b.end);
   const chapterNow = props.chapters.some((c) => c.number > 0 && t >= c.start && t < c.start + CHAPTER_CARD_SECONDS);
   const caption = props.captions.find((c) => t >= c.start && t < c.end);
+  const compact = overlayNow || (footageNow && theme.footage === "photo");
 
   return (
-    <AbsoluteFill style={{ backgroundColor: "#0B1220" }}>
+    <AbsoluteFill style={{ backgroundColor: theme.base }}>
       <Background />
       {props.audio ? <Audio src={staticFile(props.audio)} /> : null}
 
@@ -44,7 +48,7 @@ export const Main: React.FC<Scenes> = (props) => {
 
       {caption && !chapterNow ? (
         <Sequence key={`c${caption.start}`} from={f(caption.start)} durationInFrames={Math.max(1, f(caption.end) - f(caption.start))} layout="none">
-          <CaptionText caption={caption} time={t} compact={overlayNow} />
+          <CaptionText caption={caption} time={t} compact={compact} overFootage={footageNow && !overlayNow} />
         </Sequence>
       ) : null}
 
@@ -58,3 +62,9 @@ export const Main: React.FC<Scenes> = (props) => {
     </AbsoluteFill>
   );
 };
+
+export const Main: React.FC<Scenes> = (props) => (
+  <ThemeProvider id={props.style}>
+    <Video {...props} />
+  </ThemeProvider>
+);

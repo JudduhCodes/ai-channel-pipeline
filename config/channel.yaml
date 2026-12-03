@@ -48,3 +48,7 @@ voice:
     Now those conversations are up for auction, and the opening bid came from a company
     that was created one day before it was picked.
     So here's the question. When an A.I. company goes broke, who owns what you told it?
+
+# Look of the videos (step 5). Options: casefile, newsprint, signal, midnight (the first test look).
+brand:
+  style: "casefile"   # provisional, JD picking on Dec 3 2026

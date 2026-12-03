@@ -172,6 +172,7 @@ def build_plan(run: Path) -> dict:
     return {
         "title": brief["title"],
         "channel": config.channel().get("name", ""),
+        "style": (config.channel().get("brand") or {}).get("style", "casefile"),
         "audio": "narration.mp3",
         "duration": round(end_of_video + 0.8, 3),
         "captions": captions,

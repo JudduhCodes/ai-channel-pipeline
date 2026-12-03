@@ -1,9 +1,12 @@
 import React from "react";
-import { AbsoluteFill, Easing, interpolate, OffthreadVideo, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
-import { fontFamily, theme } from "./theme";
+import {
+  AbsoluteFill, Easing, interpolate, OffthreadVideo, random, spring, staticFile, useCurrentFrame, useVideoConfig,
+} from "remotion";
+import { Theme, useTheme } from "./theme";
 import type { Caption, ChartSpec } from "./types";
 
 const ease = Easing.bezier(0.16, 1, 0.3, 1);
+const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 
 export const useEnter = (delay = 0) => {
   const frame = useCurrentFrame();
@@ -14,145 +17,258 @@ export const useEnter = (delay = 0) => {
 // Fade in at the start and out at the end of a Sequence of `frames` length.
 export const useInOut = (frames: number, fade = 12) => {
   const frame = useCurrentFrame();
-  return interpolate(frame, [0, fade, Math.max(fade + 1, frames - fade), frames], [0, 1, 1, 0], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-  });
+  return interpolate(frame, [0, fade, Math.max(fade + 1, frames - fade), frames], [0, 1, 1, 0], clamp);
 };
+
+const headline = (t: Theme, size: number): React.CSSProperties => ({
+  fontFamily: t.display, fontWeight: t.displayWeight, fontSize: size, color: t.text,
+  textTransform: t.upper ? "uppercase" : "none", letterSpacing: t.tracking, lineHeight: 1.08,
+});
+
+// ---------- backgrounds ----------
+
+const NOISE = (opacity: number, freq = 0.9) =>
+  `url("data:image/svg+xml;utf8,${encodeURIComponent(
+    `<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='${freq}' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 ${opacity} 0'/></filter><rect width='100%' height='100%' filter='url(#n)'/></svg>`,
+  )}")`;
 
 export const Background: React.FC = () => {
+  const t = useTheme();
   const frame = useCurrentFrame();
-  const t = frame / 30;
-  const x1 = 30 + 10 * Math.sin(t / 9);
-  const y1 = 30 + 8 * Math.cos(t / 11);
-  const x2 = 70 + 10 * Math.cos(t / 13);
-  const y2 = 70 + 8 * Math.sin(t / 7);
+  if (t.texture === "paper") {
+    return (
+      <AbsoluteFill style={{ background: t.base }}>
+        <AbsoluteFill style={{ backgroundImage: NOISE(0.22, 0.75), opacity: 0.9 }} />
+        <AbsoluteFill style={{ backgroundImage: "repeating-linear-gradient(0deg, rgba(60,90,140,0.07) 0 2px, transparent 2px 54px)" }} />
+        <div style={{ position: "absolute", left: 120, top: 0, bottom: 0, width: 2, background: "rgba(179,38,30,0.22)" }} />
+        <AbsoluteFill style={{ background: "radial-gradient(ellipse at center, transparent 60%, rgba(80,60,30,0.14))" }} />
+      </AbsoluteFill>
+    );
+  }
+  if (t.texture === "newsprint") {
+    return (
+      <AbsoluteFill style={{ background: t.base }}>
+        <AbsoluteFill style={{ backgroundImage: NOISE(0.12, 0.9) }} />
+        <AbsoluteFill
+          style={{
+            backgroundImage: "radial-gradient(rgba(0,0,0,0.16) 1.4px, transparent 1.6px)",
+            backgroundSize: "9px 9px",
+            maskImage: "linear-gradient(135deg, transparent 55%, black 100%)",
+            WebkitMaskImage: "linear-gradient(135deg, transparent 55%, black 100%)",
+          }}
+        />
+        <div style={{ position: "absolute", left: 80, right: 80, top: 56, height: 6, background: t.ink }} />
+        <div style={{ position: "absolute", left: 80, right: 80, top: 68, height: 2, background: t.ink }} />
+      </AbsoluteFill>
+    );
+  }
+  if (t.texture === "grain") {
+    const shift = Math.floor(random(`g${Math.floor(frame / 2)}`) * 300);
+    return (
+      <AbsoluteFill style={{ background: t.base }}>
+        <AbsoluteFill style={{ background: "radial-gradient(ellipse at 70% 20%, rgba(200,240,49,0.08), transparent 55%)" }} />
+        <AbsoluteFill style={{ backgroundImage: NOISE(0.35, 0.95), backgroundPosition: `${shift}px ${shift / 2}px`, opacity: 0.5 }} />
+      </AbsoluteFill>
+    );
+  }
+  const s = frame / 30;
   return (
     <AbsoluteFill
       style={{
-        background: `radial-gradient(circle at ${x1}% ${y1}%, rgba(79,209,197,0.16), transparent 45%),
-                     radial-gradient(circle at ${x2}% ${y2}%, rgba(99,132,255,0.14), transparent 50%),
-                     linear-gradient(160deg, ${theme.bg}, ${theme.bg2})`,
+        background: `radial-gradient(circle at ${30 + 10 * Math.sin(s / 9)}% ${30 + 8 * Math.cos(s / 11)}%, rgba(79,209,197,0.16), transparent 45%),
+                     linear-gradient(160deg, ${t.base}, #13203A)`,
       }}
-    >
-      <AbsoluteFill
-        style={{
-          backgroundImage:
-            "linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px)",
-          backgroundSize: "80px 80px",
-          backgroundPosition: `${(-frame * 0.3) % 80}px 0px`,
-        }}
-      />
-    </AbsoluteFill>
+    />
   );
 };
 
-// The sentence Dean is reading, big in the centre (when nothing else is on screen)
-// or small at the bottom (under a chart or quote). Words light up as they are spoken.
-export const CaptionText: React.FC<{ caption: Caption; time: number; compact: boolean }> = ({ caption, time, compact }) => {
+// ---------- captions ----------
+
+// The sentence being read: big in the middle when nothing else is on screen,
+// smaller at the bottom under a chart, quote or photo.
+export const CaptionText: React.FC<{ caption: Caption; time: number; compact: boolean; overFootage?: boolean }> = ({
+  caption, time, compact, overFootage,
+}) => {
+  const t = useTheme();
   const words = caption.words?.length ? caption.words : [{ start: caption.start, text: caption.text }];
   const enter = useEnter();
+  const light = !t.dark && !(overFootage && t.footage !== "photo");
+  const color = light ? t.text : "#F5F5F2";
+  const font = t.captionFont === "display" ? t.display : t.body;
+  const big = t.caption === "kinetic" ? 104 : t.captionFont === "display" ? 78 : 64;
+  const size = compact ? 38 : big;
+  const box: React.CSSProperties = compact
+    ? light
+      ? { background: "rgba(255,253,247,0.92)", padding: "14px 26px", boxShadow: "0 6px 20px rgba(0,0,0,0.12)" }
+      : { background: "rgba(10,10,10,0.72)", padding: "14px 26px", borderRadius: t.radius }
+    : {};
   return (
-    <AbsoluteFill
-      style={{
-        justifyContent: compact ? "flex-end" : "center",
-        alignItems: "center",
-        padding: compact ? "0 220px 70px" : "0 200px",
-      }}
-    >
-      <div
-        style={{
-          fontFamily,
-          fontWeight: compact ? 600 : 800,
-          fontSize: compact ? 38 : 76,
-          lineHeight: 1.18,
-          textAlign: "center",
-          color: theme.text,
-          letterSpacing: compact ? 0 : -1,
-          opacity: enter,
-          transform: `translateY(${(1 - enter) * 20}px)`,
-          textShadow: "0 4px 24px rgba(0,0,0,0.45)",
-          background: compact ? "rgba(11,18,32,0.72)" : "transparent",
-          borderRadius: 14,
-          padding: compact ? "14px 26px" : 0,
-        }}
-      >
-        {words.map((w, i) => (
-          <span key={i} style={{ color: time >= w.start ? theme.text : "rgba(243,245,249,0.32)" }}>
-            {w.text}
-            {i < words.length - 1 ? " " : ""}
-          </span>
-        ))}
+    <AbsoluteFill style={{ justifyContent: compact ? "flex-end" : "center", alignItems: compact ? "center" : "flex-start",
+      padding: compact ? "0 220px 64px" : "0 200px" }}>
+      <div style={{
+        fontFamily: font, fontWeight: t.captionFont === "display" ? t.displayWeight : 600, fontSize: size,
+        lineHeight: t.caption === "kinetic" ? 1.0 : 1.22, color, textAlign: compact ? "center" : "left",
+        textTransform: t.caption === "kinetic" ? "uppercase" : "none",
+        letterSpacing: t.caption === "kinetic" ? 1 : compact ? 0 : t.tracking / 2,
+        opacity: enter, transform: `translateY(${(1 - enter) * 18}px)`, maxWidth: compact ? 1400 : 1450, ...box,
+      }}>
+        {words.map((w, i) => {
+          const said = time >= w.start;
+          const style: React.CSSProperties = {};
+          if (t.caption === "dim") style.color = said ? color : light ? "rgba(0,0,0,0.3)" : "rgba(245,245,242,0.32)";
+          if (t.caption === "highlighter" && said && !compact)
+            style.background = `linear-gradient(transparent 52%, ${t.accent2} 52%, ${t.accent2} 90%, transparent 90%)`;
+          if (t.caption === "highlighter" && !said) style.opacity = compact ? 0.45 : 0.4;
+          if (t.caption === "underline") {
+            style.opacity = said ? 1 : 0.28;
+            const current = said && (i === words.length - 1 || time < words[i + 1].start);
+            if (current && !compact) style.boxShadow = `inset 0 -10px 0 ${t.accent}`;
+          }
+          if (t.caption === "kinetic") {
+            const current = !compact && words.length > 1 && said && (i === words.length - 1 || time < words[i + 1].start);
+            style.color = said ? (current ? t.accent : color) : "rgba(242,242,238,0.18)";
+          }
+          return (
+            <span key={i} style={style}>
+              {w.text}
+              {i < words.length - 1 ? " " : ""}
+            </span>
+          );
+        })}
       </div>
     </AbsoluteFill>
   );
 };
+
+// ---------- chapter cards ----------
 
 export const ChapterCard: React.FC<{ number: number; title: string; frames: number }> = ({ number, title, frames }) => {
+  const t = useTheme();
   const op = useInOut(frames);
   const enter = useEnter();
-  const bar = useEnter(6);
+  const late = useEnter(8);
+  const label = t.chapterLabel(number);
+
+  if (t.id === "casefile") {
+    return (
+      <AbsoluteFill style={{ justifyContent: "center", alignItems: "center", opacity: op }}>
+        <div style={{ position: "relative", width: 1300, height: 640, transform: `translateY(${(1 - enter) * 60}px) rotate(-1.2deg)` }}>
+          <div style={{ position: "absolute", left: 0, top: 0, width: 380, height: 90, background: "#D9B878", borderRadius: "10px 10px 0 0" }} />
+          <div style={{ position: "absolute", left: 0, top: 70, right: 0, bottom: 0, background: "#E3C58A",
+            boxShadow: "0 20px 50px rgba(60,40,10,0.35)", backgroundImage: NOISE(0.18, 0.7) }} />
+          <div style={{ position: "absolute", left: 36, top: 22, fontFamily: t.display, fontWeight: 700, fontSize: 34, letterSpacing: 4,
+            textTransform: "uppercase", color: t.text }}>{label}</div>
+          <div style={{ position: "absolute", left: 90, right: 90, top: 230, ...headline(t, 76) }}>{title}</div>
+          <div style={{ position: "absolute", right: 90, bottom: 70, padding: "10px 26px", border: `5px solid ${t.accent}`,
+            color: t.accent, fontFamily: t.display, fontWeight: 700, fontSize: 36, letterSpacing: 6,
+            transform: `rotate(-8deg) scale(${1.6 - 0.6 * late})`, opacity: late * 0.85 }}>FILED</div>
+        </div>
+      </AbsoluteFill>
+    );
+  }
+  if (t.id === "newsprint") {
+    return (
+      <AbsoluteFill style={{ background: t.base, opacity: op, justifyContent: "center", padding: "0 180px" }}>
+        <div style={{ fontFamily: t.body, fontWeight: 800, fontSize: 30, letterSpacing: 8, textTransform: "uppercase", color: t.accent, opacity: enter }}>{label}</div>
+        <div style={{ height: 8, width: `${100 * late}%`, background: t.ink, margin: "28px 0 36px" }} />
+        <div style={{ ...headline(t, 120), maxWidth: 1500, transform: `translateY(${(1 - enter) * 30}px)`, opacity: enter }}>{title}</div>
+      </AbsoluteFill>
+    );
+  }
+  if (t.id === "signal") {
+    return (
+      <AbsoluteFill style={{ background: t.base, opacity: op, justifyContent: "center", padding: "0 160px" }}>
+        <div style={{ fontFamily: t.display, fontSize: 380, color: t.accent, lineHeight: 0.85, transform: `translateX(${(1 - enter) * -80}px)` }}>{label}</div>
+        <div style={{ ...headline(t, 110), marginTop: 30, opacity: late, transform: `translateX(${(1 - late) * 60}px)` }}>{title}</div>
+      </AbsoluteFill>
+    );
+  }
   return (
     <AbsoluteFill style={{ justifyContent: "center", alignItems: "center", opacity: op, background: "rgba(11,18,32,0.85)" }}>
-      <div style={{ fontFamily, color: theme.accent, fontSize: 34, fontWeight: 600, letterSpacing: 8, textTransform: "uppercase", opacity: enter }}>
-        Chapter {number}
-      </div>
-      <div style={{ width: 160 * bar, height: 4, background: theme.accent, margin: "26px 0" }} />
-      <div
-        style={{
-          fontFamily, color: theme.text, fontSize: 84, fontWeight: 800, textAlign: "center", maxWidth: 1500,
-          letterSpacing: -1.5, transform: `translateY(${(1 - enter) * 30}px)`, opacity: enter,
-        }}
-      >
-        {title}
-      </div>
+      <div style={{ fontFamily: t.body, color: t.accent, fontSize: 34, fontWeight: 600, letterSpacing: 8, textTransform: "uppercase" }}>{label}</div>
+      <div style={{ width: 160 * late, height: 4, background: t.accent, margin: "26px 0" }} />
+      <div style={{ ...headline(t, 84), textAlign: "center", maxWidth: 1500 }}>{title}</div>
     </AbsoluteFill>
   );
 };
 
-export const SourceTag: React.FC<{ text?: string }> = ({ text }) =>
-  text ? (
-    <div style={{ position: "absolute", left: 0, bottom: 10, fontFamily, fontSize: 24, color: theme.muted }}>
-      Source: {text}
+// ---------- panels, sources ----------
+
+export const SourceTag: React.FC<{ text?: string }> = ({ text }) => {
+  const t = useTheme();
+  if (!text) return null;
+  return (
+    <div style={{ position: "absolute", right: t.id === "casefile" ? 40 : 0, bottom: t.id === "casefile" ? 24 : 10, textAlign: "right",
+      fontFamily: t.id === "casefile" ? t.display : t.body, fontSize: 24,
+      color: t.muted, textTransform: t.id === "casefile" ? "uppercase" : "none", letterSpacing: t.id === "casefile" ? 1 : 0 }}>
+      {t.id === "casefile" ? "Src: " : "Source: "}{text}
     </div>
-  ) : null;
+  );
+};
 
 const Panel: React.FC<{ children: React.ReactNode; frames: number }> = ({ children, frames }) => {
+  const t = useTheme();
   const op = useInOut(frames);
   const enter = useEnter();
+  const sheet: React.CSSProperties = t.id === "casefile"
+    ? { background: "#FBF8F0", boxShadow: "0 18px 40px rgba(60,40,10,0.25)", padding: "60px 70px 90px", transform: `rotate(${-0.6 + 0.6 * enter}deg)` }
+    : t.id === "newsprint"
+      ? { borderTop: `8px solid ${t.ink}`, paddingTop: 30 }
+      : {};
   return (
-    <AbsoluteFill style={{ padding: "110px 140px 230px", opacity: op }}>
-      <div style={{ flex: 1, display: "flex", flexDirection: "column", transform: `scale(${0.97 + 0.03 * enter})` }}>{children}</div>
+    <AbsoluteFill style={{ padding: t.id === "casefile" ? "80px 150px 200px" : "110px 140px 230px", opacity: op }}>
+      <div style={{ flex: 1, display: "flex", flexDirection: "column", position: "relative",
+        transform: `translateY(${(1 - enter) * 24}px)`, ...sheet }}>{children}</div>
     </AbsoluteFill>
   );
 };
+
+// ---------- quotes ----------
 
 export const QuoteCard: React.FC<{ speaker: string; role?: string; text: string; source?: string; frames: number }> = ({
   speaker, role, text, source, frames,
 }) => {
+  const t = useTheme();
   const frame = useCurrentFrame();
-  const shown = Math.floor(interpolate(frame, [8, Math.min(frames * 0.6, 8 + text.length * 1.1)], [0, text.length], {
-    extrapolateLeft: "clamp", extrapolateRight: "clamp",
-  }));
+  const shown = Math.floor(interpolate(frame, [8, Math.min(frames * 0.6, 8 + text.length * 1.1)], [0, text.length], clamp));
   const enter = useEnter(4);
+  const stamp = useEnter(Math.min(frames * 0.6, 8 + text.length * 1.1));
+  const font = t.id === "casefile" ? t.mono : t.id === "signal" ? t.display : t.display;
+  const size = t.id === "signal" ? 92 : t.id === "newsprint" ? 78 : 58;
   return (
     <Panel frames={frames}>
       <div style={{ display: "flex", flex: 1, alignItems: "center", gap: 60 }}>
-        <div style={{ width: 8, alignSelf: "stretch", background: theme.accent, borderRadius: 4, transform: `scaleY(${enter})` }} />
+        {t.id === "newsprint" ? (
+          <div style={{ fontFamily: t.display, fontWeight: 900, fontSize: 360, color: t.accent, lineHeight: 0.7, alignSelf: "flex-start", marginTop: 60 }}>“</div>
+        ) : (
+          <div style={{ width: 10, alignSelf: "stretch", background: t.accent, transform: `scaleY(${enter})` }} />
+        )}
         <div>
-          <div style={{ fontFamily, fontSize: 64, fontWeight: 600, color: theme.text, lineHeight: 1.3, maxWidth: 1450 }}>
-            <span>“{text.slice(0, shown)}</span>
+          <div style={{ fontFamily: font, fontWeight: t.id === "casefile" ? 400 : t.displayWeight, fontSize: size, color: t.text,
+            lineHeight: t.id === "signal" ? 1.02 : 1.3, maxWidth: 1400, textTransform: t.id === "signal" ? "uppercase" : "none",
+            fontStyle: t.id === "newsprint" ? "italic" : "normal" }}>
+            <span>{t.id === "newsprint" ? "" : "“"}{text.slice(0, shown)}</span>
             <span style={{ opacity: 0 }}>{text.slice(shown)}</span>
-            <span style={{ opacity: shown >= text.length ? 1 : 0 }}>”</span>
+            <span style={{ opacity: shown >= text.length && t.id !== "newsprint" ? 1 : 0 }}>”</span>
           </div>
-          <div style={{ fontFamily, marginTop: 46, fontSize: 36, color: theme.accent, fontWeight: 600, opacity: enter }}>{speaker}</div>
-          {role ? <div style={{ fontFamily, fontSize: 30, color: theme.muted, marginTop: 8, opacity: enter }}>{role}</div> : null}
+          <div style={{ fontFamily: t.body, marginTop: 40, fontSize: 36, color: t.id === "signal" ? t.accent : t.text, fontWeight: 700,
+            opacity: enter, textTransform: t.id === "casefile" ? "uppercase" : "none", letterSpacing: t.id === "casefile" ? 2 : 0 }}>
+            {t.id === "newsprint" ? "— " : ""}{speaker}
+          </div>
+          {role ? <div style={{ fontFamily: t.body, fontSize: 30, color: t.muted, marginTop: 8, opacity: enter }}>{role}</div> : null}
         </div>
       </div>
+      {t.id === "casefile" ? (
+        <div style={{ position: "absolute", right: 70, top: 50, padding: "8px 22px", border: `5px solid ${t.accent}`, color: t.accent,
+          fontFamily: t.display, fontWeight: 700, fontSize: 34, letterSpacing: 6, transform: `rotate(7deg) scale(${1.6 - 0.6 * stamp})`,
+          opacity: stamp * 0.85 }}>ON RECORD</div>
+      ) : null}
       <SourceTag text={source} />
     </Panel>
   );
 };
+
+// ---------- charts ----------
 
 // `target` is the final value, so a number that ends whole never shows decimals mid-animation.
 const fmt = (v: number, spec: ChartSpec, target: number = v) => {
@@ -160,31 +276,42 @@ const fmt = (v: number, spec: ChartSpec, target: number = v) => {
   return `${spec.value_prefix ?? ""}${v.toLocaleString("en-US", { maximumFractionDigits: digits, minimumFractionDigits: digits })}${spec.value_suffix ?? ""}`;
 };
 
-const ChartHeader: React.FC<{ spec: ChartSpec }> = ({ spec }) => (
-  <div style={{ marginBottom: 50 }}>
-    <div style={{ fontFamily, fontSize: 58, fontWeight: 800, color: theme.text, letterSpacing: -1 }}>{spec.title}</div>
-    {spec.subtitle ? <div style={{ fontFamily, fontSize: 32, color: theme.muted, marginTop: 10 }}>{spec.subtitle}</div> : null}
-  </div>
-);
+const ChartHeader: React.FC<{ spec: ChartSpec }> = ({ spec }) => {
+  const t = useTheme();
+  return (
+    <div style={{ marginBottom: 50 }}>
+      <div style={headline(t, t.id === "signal" ? 84 : 58)}>{spec.title}</div>
+      {spec.subtitle ? <div style={{ fontFamily: t.body, fontSize: 32, color: t.muted, marginTop: 10 }}>{spec.subtitle}</div> : null}
+    </div>
+  );
+};
+
+const numberStyle = (t: Theme, size: number, hi: boolean): React.CSSProperties => ({
+  fontFamily: t.id === "newsprint" ? t.display : t.id === "casefile" ? t.display : t.display,
+  fontWeight: t.id === "signal" ? 400 : 800, fontSize: size, color: hi ? t.accent : t.text, letterSpacing: t.id === "signal" ? 0 : -2,
+});
 
 const BarChart: React.FC<{ spec: ChartSpec }> = ({ spec }) => {
+  const t = useTheme();
   const frame = useCurrentFrame();
   const max = Math.max(...spec.values.map(Math.abs), 1);
   const n = spec.values.length;
-  const rowH = Math.min(110, 560 / Math.max(n, 1));
+  const rowH = Math.min(110, 520 / Math.max(n, 1));
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: rowH * 0.28 }}>
       {spec.values.map((v, i) => {
-        const p = interpolate(frame, [10 + i * 6, 40 + i * 6], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: ease });
+        const p = interpolate(frame, [10 + i * 6, 40 + i * 6], [0, 1], { ...clamp, easing: ease });
         const hi = spec.highlight === i;
+        const barColor = hi ? t.accent : t.id === "signal" ? "#3A3A36" : t.ink;
         return (
           <div key={i} style={{ display: "flex", alignItems: "center", height: rowH * 0.72 }}>
-            <div style={{ fontFamily, width: 520, fontSize: 32, color: hi ? theme.text : theme.muted, fontWeight: hi ? 700 : 400, paddingRight: 30, textAlign: "right" }}>
+            <div style={{ fontFamily: t.body, width: 520, fontSize: 32, color: hi ? t.text : t.muted, fontWeight: hi ? 700 : 400, paddingRight: 30, textAlign: "right" }}>
               {spec.labels[i]}
             </div>
             <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 24 }}>
-              <div style={{ height: rowH * 0.6, width: `${(Math.abs(v) / max) * 78 * p}%`, minWidth: 4, background: hi ? theme.accent2 : theme.accent, borderRadius: 8 }} />
-              <div style={{ fontFamily, fontSize: 36, fontWeight: 800, color: theme.text, opacity: p }}>{fmt(v * p, spec, v)}</div>
+              <div style={{ height: rowH * 0.6, width: `${(Math.abs(v) / max) * 78 * p}%`, minWidth: 4, background: barColor, borderRadius: t.radius,
+                backgroundImage: t.id === "casefile" && !hi ? "repeating-linear-gradient(45deg, transparent 0 8px, rgba(255,255,255,0.12) 8px 10px)" : undefined }} />
+              <div style={{ ...numberStyle(t, 40, false), opacity: p }}>{fmt(v * p, spec, v)}</div>
             </div>
           </div>
         );
@@ -194,28 +321,40 @@ const BarChart: React.FC<{ spec: ChartSpec }> = ({ spec }) => {
 };
 
 const BigNumber: React.FC<{ spec: ChartSpec }> = ({ spec }) => {
+  const t = useTheme();
   const frame = useCurrentFrame();
-  const p = interpolate(frame, [6, 50], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: ease });
+  const p = interpolate(frame, [6, 50], [0, 1], { ...clamp, easing: ease });
+  const circle = interpolate(frame, [40, 62], [0, 1], clamp);
   const v = spec.values[0] ?? 0;
   return (
-    <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center" }}>
-      <div style={{ fontFamily, fontSize: 230, fontWeight: 800, color: theme.accent, letterSpacing: -6 }}>{fmt(v * p, spec, v)}</div>
-      <div style={{ fontFamily, fontSize: 52, color: theme.text, fontWeight: 600, textAlign: "center", maxWidth: 1400 }}>{spec.labels[0] ?? spec.title}</div>
+    <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", alignItems: t.id === "newsprint" ? "flex-start" : "center" }}>
+      <div style={{ position: "relative" }}>
+        <div style={{ ...numberStyle(t, t.id === "signal" ? 300 : 230, true), color: t.id === "casefile" ? t.text : t.accent }}>{fmt(v * p, spec, v)}</div>
+        {t.id === "casefile" ? (
+          <svg style={{ position: "absolute", left: -40, top: -20, overflow: "visible" }} width="1200" height="320">
+            <ellipse cx="600" cy="150" rx="620" ry="150" fill="none" stroke={t.accent} strokeWidth="7"
+              strokeDasharray="2600" strokeDashoffset={2600 * (1 - circle)} transform="rotate(-2 600 150)" />
+          </svg>
+        ) : null}
+      </div>
+      <div style={{ fontFamily: t.body, fontSize: 52, color: t.text, fontWeight: 600, textAlign: t.id === "newsprint" ? "left" : "center", maxWidth: 1400, marginTop: 20 }}>
+        {spec.labels[0] ?? spec.title}
+      </div>
     </div>
   );
 };
 
 const Comparison: React.FC<{ spec: ChartSpec }> = ({ spec }) => {
+  const t = useTheme();
   const frame = useCurrentFrame();
   return (
     <div style={{ flex: 1, display: "flex", justifyContent: "space-around", alignItems: "center" }}>
       {spec.values.slice(0, 3).map((v, i) => {
-        const p = interpolate(frame, [8 + i * 14, 50 + i * 14], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: ease });
-        const hi = spec.highlight === i;
+        const p = interpolate(frame, [8 + i * 14, 50 + i * 14], [0, 1], { ...clamp, easing: ease });
         return (
           <div key={i} style={{ textAlign: "center", opacity: Math.min(1, p * 2), maxWidth: 520 }}>
-            <div style={{ fontFamily, fontSize: 150, fontWeight: 800, color: hi ? theme.accent2 : theme.accent, letterSpacing: -4 }}>{fmt(v * p, spec, v)}</div>
-            <div style={{ fontFamily, fontSize: 38, color: theme.text, marginTop: 10 }}>{spec.labels[i]}</div>
+            <div style={numberStyle(t, 150, spec.highlight === i)}>{fmt(v * p, spec, v)}</div>
+            <div style={{ fontFamily: t.body, fontSize: 38, color: t.text, marginTop: 10 }}>{spec.labels[i]}</div>
           </div>
         );
       })}
@@ -224,20 +363,23 @@ const Comparison: React.FC<{ spec: ChartSpec }> = ({ spec }) => {
 };
 
 const Timeline: React.FC<{ spec: ChartSpec; frames: number }> = ({ spec, frames }) => {
+  const t = useTheme();
   const frame = useCurrentFrame();
   const n = spec.labels.length;
   const step = Math.max(6, Math.min(24, (frames * 0.6) / Math.max(n, 1)));
   return (
     <div style={{ position: "relative", display: "flex", flexDirection: "column", gap: Math.max(10, 40 - n * 3) }}>
       {spec.labels.map((label, i) => {
-        const p = interpolate(frame, [8 + i * step, 22 + i * step], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+        const p = interpolate(frame, [8 + i * step, 22 + i * step], [0, 1], clamp);
         const [date, ...rest] = label.split("|");
         const hi = spec.highlight === i;
         return (
           <div key={i} style={{ display: "flex", alignItems: "center", gap: 36, opacity: p, transform: `translateX(${(1 - p) * -30}px)` }}>
-            <div style={{ width: 22, height: 22, borderRadius: 11, background: hi ? theme.accent2 : theme.accent, flexShrink: 0 }} />
-            <div style={{ fontFamily, width: 300, fontSize: 32, color: hi ? theme.accent2 : theme.accent, fontWeight: 700 }}>{date.trim()}</div>
-            <div style={{ fontFamily, fontSize: 34, color: theme.text }}>{rest.join("|").trim()}</div>
+            <div style={{ width: 22, height: 22, borderRadius: t.id === "casefile" ? 0 : 11, background: hi ? t.accent : t.id === "signal" ? t.muted : t.ink, flexShrink: 0 }} />
+            <div style={{ fontFamily: t.id === "casefile" ? t.display : t.body, width: 300, fontSize: 32, color: hi ? t.accent : t.text, fontWeight: 700,
+              textTransform: t.id === "casefile" || t.id === "signal" ? "uppercase" : "none" }}>{date.trim()}</div>
+            <div style={{ fontFamily: t.body, fontSize: 34, color: t.text,
+              background: hi && t.id === "casefile" ? `linear-gradient(transparent 50%, ${t.accent2} 50%)` : undefined }}>{rest.join("|").trim()}</div>
           </div>
         );
       })}
@@ -246,12 +388,13 @@ const Timeline: React.FC<{ spec: ChartSpec; frames: number }> = ({ spec, frames 
 };
 
 const Statement: React.FC<{ spec: ChartSpec }> = ({ spec }) => {
+  const t = useTheme();
   const bar = useEnter(4);
   return (
     <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center" }}>
-      <div style={{ width: 220 * bar, height: 6, background: theme.accent, marginBottom: 40 }} />
-      <div style={{ fontFamily, fontSize: 88, fontWeight: 800, color: theme.text, letterSpacing: -2, maxWidth: 1500, lineHeight: 1.1 }}>{spec.title}</div>
-      {spec.subtitle ? <div style={{ fontFamily, fontSize: 40, color: theme.muted, marginTop: 24 }}>{spec.subtitle}</div> : null}
+      <div style={{ width: 220 * bar, height: 8, background: t.accent, marginBottom: 40 }} />
+      <div style={{ ...headline(t, 92), maxWidth: 1500 }}>{spec.title}</div>
+      {spec.subtitle ? <div style={{ fontFamily: t.body, fontSize: 40, color: t.muted, marginTop: 24 }}>{spec.subtitle}</div> : null}
     </div>
   );
 };
@@ -269,26 +412,48 @@ export const ChartCard: React.FC<{ spec: ChartSpec; frames: number }> = ({ spec,
 );
 
 // Placeholder for an on-screen demo you record yourself. Dashed so it's obvious in review.
-export const DemoCard: React.FC<{ text: string; frames: number }> = ({ text, frames }) => (
-  <Panel frames={frames}>
-    <div style={{ flex: 1, border: `4px dashed ${theme.accent2}`, borderRadius: 24, display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", padding: 80 }}>
-      <div style={{ fontFamily, fontSize: 34, color: theme.accent2, letterSpacing: 6, fontWeight: 700 }}>DEMO GOES HERE</div>
-      <div style={{ fontFamily, fontSize: 48, color: theme.text, textAlign: "center", marginTop: 30, maxWidth: 1300 }}>{text}</div>
-    </div>
-  </Panel>
-);
+export const DemoCard: React.FC<{ text: string; frames: number }> = ({ text, frames }) => {
+  const t = useTheme();
+  return (
+    <Panel frames={frames}>
+      <div style={{ flex: 1, border: `4px dashed ${t.accent}`, display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", padding: 80 }}>
+        <div style={{ fontFamily: t.body, fontSize: 34, color: t.accent, letterSpacing: 6, fontWeight: 700 }}>DEMO GOES HERE</div>
+        <div style={{ fontFamily: t.body, fontSize: 48, color: t.text, textAlign: "center", marginTop: 30, maxWidth: 1300 }}>{text}</div>
+      </div>
+    </Panel>
+  );
+};
 
-// Stock footage behind the narration: muted, slowly zooming, darkened so captions stay readable.
+// ---------- stock footage ----------
+
+// Full-bleed and darkened (midnight, signal), black and white (newsprint),
+// or a taped-down photo on the desk (casefile).
 export const Footage: React.FC<{ src: string; frames: number }> = ({ src, frames }) => {
+  const t = useTheme();
   const frame = useCurrentFrame();
   const op = useInOut(frames, 10);
   const zoom = interpolate(frame, [0, frames], [1.0, 1.08]);
+  const enter = useEnter();
+  const video = <OffthreadVideo src={staticFile(src)} muted style={{ width: "100%", height: "100%", objectFit: "cover" }} />;
+  if (t.footage === "photo") {
+    return (
+      <AbsoluteFill style={{ opacity: op, alignItems: "center", paddingTop: 70 }}>
+        <div style={{ width: 1180, height: 680, background: "#FFF", padding: 22, boxShadow: "0 24px 60px rgba(60,40,10,0.35)",
+          transform: `rotate(${-2 + enter * 0.8}deg) translateY(${(1 - enter) * 40}px)`, position: "relative" }}>
+          <div style={{ width: "100%", height: "100%", overflow: "hidden", filter: "sepia(0.25) contrast(1.05)" }}>
+            <div style={{ width: "100%", height: "100%", transform: `scale(${zoom})` }}>{video}</div>
+          </div>
+          <div style={{ position: "absolute", top: -22, left: 470, width: 220, height: 52, background: "rgba(245,230,180,0.75)", transform: "rotate(-3deg)" }} />
+        </div>
+      </AbsoluteFill>
+    );
+  }
   return (
     <AbsoluteFill style={{ opacity: op }}>
-      <AbsoluteFill style={{ transform: `scale(${zoom})` }}>
-        <OffthreadVideo src={staticFile(src)} muted style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-      </AbsoluteFill>
-      <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(11,18,32,0.55), rgba(11,18,32,0.78))" }} />
+      <AbsoluteFill style={{ transform: `scale(${zoom})`, filter: t.footage === "mono" ? "grayscale(1) contrast(1.25)" : undefined }}>{video}</AbsoluteFill>
+      <AbsoluteFill style={{ background: t.footage === "mono"
+        ? "linear-gradient(180deg, rgba(14,14,14,0.35), rgba(14,14,14,0.72))"
+        : "linear-gradient(180deg, rgba(10,10,10,0.5), rgba(10,10,10,0.78))" }} />
     </AbsoluteFill>
   );
 };
