@@ -75,7 +75,8 @@ def _plan(run: Path, n: int, request: str) -> DemoPlan:
     research = (run / "research.md").read_text(encoding="utf-8")
     system = config.prompt("demo").replace("{demo}", request).replace("{research}", research)
     _say(f"  Designing test {n}...")
-    return llm.extract(DemoPlan, system, "Design the test plan.", effort="high")
+    # 20k is the most a non-streamed call allows; medium effort leaves room for the task prompts.
+    return llm.extract(DemoPlan, system, "Design the test plan.", effort="medium", max_tokens=20000)
 
 
 def _ask(question: str) -> Optional[bool]:

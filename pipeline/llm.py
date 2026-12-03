@@ -173,12 +173,12 @@ def write(system: str, user: str, *, effort: str = "high", web: list[dict] | Non
     raise RuntimeError("Web research kept pausing; try again or narrow the topic.")
 
 
-def extract(schema: type[T], system: str, user: str, *, effort: str = "medium") -> T:
+def extract(schema: type[T], system: str, user: str, *, effort: str = "medium", max_tokens: int = 16000) -> T:
     """Turn free text into a validated pydantic object (structured output, no tools)."""
     model = model_for()
     response = client().beta.messages.parse(
         model=model,
-        max_tokens=16000,
+        max_tokens=max_tokens,
         system=system,
         messages=[{"role": "user", "content": user}],
         thinking={"type": "adaptive"},
