@@ -1,6 +1,6 @@
 import React from "react";
 import { AbsoluteFill, Audio, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
-import { Background, CaptionText, DemoReplay, Hud, ChapterCard, ChartCard, DemoCard, Footage, QuoteCard } from "./components";
+import { Background, CaptionText, IntroCard, DemoReplay, Hud, ChapterCard, ChartCard, DemoCard, Footage, QuoteCard } from "./components";
 import { ThemeProvider, themes } from "./theme";
 import type { Scenes } from "./types";
 
@@ -65,8 +65,36 @@ const Video: React.FC<Scenes> = (props) => {
   );
 };
 
-export const Main: React.FC<Scenes> = (props) => (
-  <ThemeProvider id={props.style}>
-    <Video {...props} />
-  </ThemeProvider>
-);
+// The title intro plays first; everything timed to the narration starts after it.
+export const Main: React.FC<Scenes> = (props) => {
+  const { fps } = useVideoConfig();
+  const intro = Math.round((props.intro ?? 0) * fps);
+  if (!intro) {
+    return (
+      <ThemeProvider id={props.style}>
+        <Video {...props} />
+      </ThemeProvider>
+    );
+  }
+  return (
+    <ThemeProvider id={props.style}>
+      <Sequence durationInFrames={intro} layout="none">
+        <IntroScreen {...props} frames={intro} />
+      </Sequence>
+      <Sequence from={intro} layout="none">
+        <Video {...props} />
+      </Sequence>
+    </ThemeProvider>
+  );
+};
+
+const IntroScreen: React.FC<Scenes & { frames: number }> = ({ title, channel, style, frames }) => {
+  const theme = themes[style ?? ""] ?? themes.evidence;
+  return (
+    <AbsoluteFill style={{ backgroundColor: theme.base }}>
+      <Background />
+      <Hud channel={channel} />
+      <IntroCard title={title} frames={frames} />
+    </AbsoluteFill>
+  );
+};

@@ -225,6 +225,7 @@ def build_plan(run: Path) -> dict:
         "channel": config.channel().get("name", ""),
         "style": (config.channel().get("brand") or {}).get("style", "evidence"),
         "audio": "narration.mp3",
+        "intro": float((config.channel().get("brand") or {}).get("intro_seconds", 3)),
         "duration": round(end_of_video + 0.8, 3),
         "captions": captions,
         "chapters": chapter_marks,

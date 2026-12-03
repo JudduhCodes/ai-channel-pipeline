@@ -203,6 +203,37 @@ export const CaptionText: React.FC<{ caption: Caption; time: number; compact: bo
 
 // ---------- chapter cards ----------
 
+// The few seconds before the narration starts: the video's title, so the first line doesn't land cold.
+export const IntroCard: React.FC<{ title: string; frames: number }> = ({ title, frames }) => {
+  const t = useTheme();
+  const frame = useCurrentFrame();
+  const enter = useEnter(10);
+  const out = interpolate(frame, [frames - 12, frames], [1, 0], clamp);
+  const label = "Case file opened";
+  const typed = Math.floor(interpolate(frame, [4, 4 + label.length * 1.2], [0, label.length], clamp));
+  if (t.id !== "evidence") {
+    return (
+      <AbsoluteFill style={{ justifyContent: "center", alignItems: "center", opacity: enter * out, padding: "0 180px" }}>
+        <div style={{ ...headline(t, 110), textAlign: "center" }}>{title}</div>
+      </AbsoluteFill>
+    );
+  }
+  return (
+    <AbsoluteFill style={{ justifyContent: "center", alignItems: "center", opacity: out }}>
+      <div style={{ position: "relative", padding: "70px 120px", maxWidth: 1500, textAlign: "center" }}>
+        <Brackets size={46} color="rgba(108,196,240,0.6)" p={enter} />
+        <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 16, ...monoLabel(t, 28, t.muted) }}>
+          <div style={{ width: 12, height: 12, borderRadius: 6, background: t.accent, boxShadow: `0 0 12px ${t.accent}` }} />
+          {label.slice(0, typed)}
+        </div>
+        <div style={{ height: 1, background: "rgba(255,255,255,0.25)", margin: "30px auto 34px", width: `${80 * enter}%` }} />
+        <div style={{ ...headline(t, 112), letterSpacing: 2, lineHeight: 1.05, opacity: enter, transform: `translateY(${(1 - enter) * 20}px)`,
+          textShadow: "0 0 40px rgba(108,196,240,0.25)" }}>{title}</div>
+      </div>
+    </AbsoluteFill>
+  );
+};
+
 export const ChapterCard: React.FC<{ number: number; title: string; frames: number }> = ({ number, title, frames }) => {
   const t = useTheme();
   const op = useInOut(frames);

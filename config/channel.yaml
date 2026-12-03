@@ -62,3 +62,4 @@ voice:
 # Look of the videos (step 5). Options: casefile, newsprint, signal, midnight (the first test look).
 brand:
   style: "evidence"   # dark case file, built from JD's references (Dec 3 2026). Others: casefile, newsprint, signal, midnight
+  intro_seconds: 3    # title card before the narration starts (0 to start cold)

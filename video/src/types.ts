@@ -44,6 +44,7 @@ export type Scenes = {
   style?: string; // evidence, midnight, casefile, newsprint or signal
   audio: string; // file name inside the public folder
   duration: number; // seconds
+  intro?: number; // seconds of title card before the narration starts
   captions: Caption[];
   chapters: Chapter[];
   overlays: Overlay[];
