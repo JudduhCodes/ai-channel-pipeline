@@ -64,7 +64,12 @@ def _quote(body: str) -> dict:
     m = re.search(r'["“](.+)["”]', body)
     text = m.group(1).strip() if m else body
     who = body[: m.start()] if m else ""
-    parts = [p.strip() for p in who.strip().strip(",").split(",") if p.strip()]
+    who = who.strip().strip(",").strip()
+    # "Name (Org)" or "Name, Name et al. (Org)": the organisation in brackets is the role line.
+    paren = re.search(r"\(([^)]+)\)\s*$", who)
+    if paren:
+        return {"speaker": who[: paren.start()].strip().strip(","), "role": paren.group(1).strip(), "text": text}
+    parts = [p.strip() for p in who.split(",") if p.strip()]
     return {"speaker": parts[0] if parts else "", "role": ", ".join(parts[1:]), "text": text}
 
 
