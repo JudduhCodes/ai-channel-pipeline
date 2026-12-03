@@ -45,6 +45,8 @@ def main() -> None:
     v.add_argument("run", type=Path, help="The run folder that holds script.md")
     v.add_argument("--voice", default="", help="Voice name; defaults to voice: name: in channel.yaml")
     v.add_argument("--yes", action="store_true", help="Skip the quota confirmation")
+    v.add_argument("--tempo", type=float, default=0.0,
+                   help="Speed up or slow down the existing narration (e.g. 1.1) without using ElevenLabs again")
 
     sub.add_parser("voices", help="List the voices in your ElevenLabs account")
 
@@ -73,6 +75,9 @@ def main() -> None:
         elif a.cmd == "voice-test":
             out = voice.voice_test(a.names, a.yes)
             print(f"Samples written to {out}. Listen and pick one.")
+        elif a.tempo:
+            out = voice.retime(a.run, a.tempo)
+            print(f"Narration re-timed: {out}. Listen to a minute of it to check it still sounds natural.")
         else:
             out = voice.narrate(a.run, a.voice, a.yes)
             print(f"Narration written to {out}. Listen through before the edit.")

@@ -46,6 +46,7 @@ voice:
   name: "Dean"                     # chosen by JD, Dec 2 2026 (Dean - clear, patient, engaging)
   model: "eleven_multilingual_v2"  # ElevenLabs' recommended model for long narration
   output_format: "mp3_44100_128"
+  tempo: 1.0                      # playback speed applied after recording (1.1 = 10% faster, same pitch)
   settings:
     stability: 0.5          # lower = more expressive, higher = steadier
     similarity_boost: 0.75

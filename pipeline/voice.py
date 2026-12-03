@@ -213,8 +213,9 @@ def _join(files: list[Path], out: Path) -> None:
     if ffmpeg:
         listing = out.with_name(out.stem + "-parts.txt")
         listing.write_text("".join(f"file '{f.resolve().as_posix()}'\n" for f in files), encoding="utf-8")
+        # Re-encode rather than copy: copying MP3 frames gives timestamp warnings and tiny glitches.
         subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-f", "concat", "-safe", "0",
-                        "-i", str(listing), "-c", "copy", str(out)], check=True)
+                        "-i", str(listing), "-c:a", "libmp3lame", "-b:a", "128k", str(out)], check=True)
         listing.unlink()
     else:  # MP3 frames can be joined end to end; ffmpeg just does it more cleanly
         out.write_bytes(b"".join(f.read_bytes() for f in files))
@@ -253,6 +254,57 @@ def _record_pace(run: Path, voice_name: str, words: int, seconds: float) -> None
     runs.append({"run": run.name, "voice": voice_name, "words": words, "seconds": round(seconds, 1),
                  "wpm": round(words / seconds * 60)})
     f.write_text(json.dumps(runs, indent=2), encoding="utf-8")
+
+
+def _report(run: Path, voice_name: str, timings: list[dict]) -> None:
+    """Print the narration length and remember the narrator's pace for sizing the next script."""
+    seconds = sum(c["seconds"] for c in timings)
+    words = sum(len(c["words"]) for c in timings)
+    _record_pace(run, voice_name, words, seconds)
+    lo, hi = config.channel()["format"]["target_minutes"]
+    verdict = "within" if lo * 60 <= seconds <= hi * 60 else "OUTSIDE"
+    _say(f"Narration length: {int(seconds // 60)} min {int(seconds % 60)} s ({verdict} the {lo} to {hi} minute target). "
+         f"{voice_name} read {words:,} words at {round(words / seconds * 60)} words a minute; "
+         "the next script is sized to that pace.")
+
+
+def retime(run: Path, tempo: float) -> Path:
+    """Speed the narration up or down (1.1 = 10% faster) without asking ElevenLabs again.
+
+    Always works from the original recording, so running it twice doesn't stack.
+    Pitch stays the same. Word timings are scaled to match, so captions stay in sync.
+    """
+    if not 0.8 <= tempo <= 1.25:
+        raise SystemExit("Keep the tempo between 0.8 and 1.25, or the voice starts to sound unnatural.")
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        raise SystemExit("Changing the speed needs ffmpeg. Install it with: winget install Gyan.FFmpeg")
+    out = run / "narration"
+    original = out / "original"
+    manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+    if not original.exists():
+        original.mkdir()
+        for f in out.glob("chapter-*.mp3"):
+            shutil.copyfile(f, original / f.name)
+        shutil.copyfile(out / "timings.json", original / "timings.json")
+    base = json.loads((original / "timings.json").read_text(encoding="utf-8"))["chapters"]
+    _say(f"  Setting the narration speed to {tempo:g}x...")
+    timings, files, clock = [], [], 0.0
+    for i, c in enumerate(base, 1):
+        src, dst = original / f"chapter-{i:02d}.mp3", out / f"chapter-{i:02d}.mp3"
+        subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-i", str(src), "-filter:a", f"atempo={tempo}",
+                        "-c:a", "libmp3lame", "-b:a", "128k", str(dst)], check=True)
+        length = _duration(dst)
+        timings.append({"title": c["title"], "start": round(clock, 3), "seconds": round(length, 3),
+                        "words": [[w, round(t / tempo, 3)] for w, t in c["words"]]})
+        files.append(dst)
+        clock += length
+    _join(files, out / "narration.mp3")
+    (out / "timings.json").write_text(json.dumps({"chapters": timings}), encoding="utf-8")
+    manifest["tempo"] = tempo
+    (out / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    _report(run, f"{manifest.get('voice', 'The narrator')} at {tempo:g}x", timings)
+    return out / "narration.mp3"
 
 
 def narrate(run: Path, voice: str = "", yes: bool = False) -> Path:
@@ -299,12 +351,10 @@ def narrate(run: Path, voice: str = "", yes: bool = False) -> Path:
         {"voice": name, "voice_id": voice_id, "model": _settings().get("model", "eleven_multilingual_v2"),
          "characters": total, "chapters": manifest}, indent=2), encoding="utf-8")
 
-    words = sum(len(t.split()) for _, t in chapters)
-    _record_pace(run, name, words, clock)
-    lo, hi = config.channel()["format"]["target_minutes"]
-    verdict = "within" if lo * 60 <= clock <= hi * 60 else "OUTSIDE"
-    _say(f"Narration length: {int(clock // 60)} min {int(clock % 60)} s ({verdict} the {lo} to {hi} minute target). "
-         f"{name} read {words:,} words at {round(words / clock * 60)} words a minute; the next script is sized to that pace.")
+    tempo = float(_settings().get("tempo", 1.0) or 1.0)
+    if abs(tempo - 1.0) > 0.001:
+        return retime(run, tempo)
+    _report(run, name, timings)
     return full
 
 
