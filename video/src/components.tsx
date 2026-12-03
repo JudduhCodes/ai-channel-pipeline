@@ -716,7 +716,7 @@ const TaskRun: React.FC<{ task: DemoTask; model: string; frames: number; delay: 
             <div key={i} style={{ display: "flex", gap: 12, alignItems: "center", opacity: p, fontFamily: t.body, fontSize: 19,
               color: c.passed ? "rgba(232,229,222,0.85)" : t.text }}>
               <span style={{ fontFamily: t.mono, fontWeight: 700, color: c.passed ? t.accent2 : t.accent, width: 20 }}>{c.passed ? "✓" : "✗"}</span>
-              {c.item}
+              <span style={{ flex: 1, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{c.item}</span>
             </div>
           );
         })}

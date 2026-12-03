@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 
 import requests
@@ -67,9 +68,26 @@ def _search(query: str, need: float, used: set[int]) -> dict | None:
     return _search_pixabay(query, need, used) if provider() == "Pixabay" else _search_pexels(query, need, used)
 
 
+STOP = {"a", "an", "the", "of", "on", "in", "at", "and", "with", "to", "for", "from", "by", "closeup", "close", "up",
+        "slow", "motion", "shot", "view", "footage"}
+# Flashy or abstract clips break the calm, documentary look.
+FLASHY = {"abstract", "animation", "animated", "particles", "particle", "neon", "tunnel", "futuristic", "sci-fi",
+          "fractal", "galaxy", "space", "universe", "loop", "vj", "glitch", "kaleidoscope", "fantasy", "light leak"}
+
+
+def _relevant(query: str, tags: str) -> bool:
+    """Pixabay matches loosely, so keep a clip only if its tags share most of the search's words."""
+    tag_words = {w for t in tags.lower().split(",") for w in t.split()} | {t.strip() for t in tags.lower().split(",")}
+    if tag_words & FLASHY:
+        return False
+    words = [w for w in re.findall(r"[a-z]+", query.lower()) if w not in STOP]
+    hits = sum(any(t.startswith(w[:5]) or w.startswith(t[:5]) for t in tag_words if len(t) > 2) for w in words)
+    return hits >= min(2, len(words))
+
+
 def _search_pixabay(query: str, need: float, used: set[int]) -> dict | None:
     r = requests.get(PIXABAY_API, params={"key": _key("PIXABAY_API_KEY"), "q": query[:100], "video_type": "film",
-                                         "safesearch": "true", "per_page": 20}, timeout=30)
+                                         "safesearch": "true", "per_page": 50}, timeout=30)
     if r.status_code in (400, 401, 403) and "key" in r.text.lower():
         raise SystemExit("Pixabay rejected the API key. Check PIXABAY_API_KEY in .env.")
     if r.status_code == 429:
@@ -77,7 +95,7 @@ def _search_pixabay(query: str, need: float, used: set[int]) -> dict | None:
         return None
     r.raise_for_status()
     for v in r.json().get("hits", []):
-        if v["id"] in used or v.get("duration", 0) < need:
+        if v["id"] in used or v.get("duration", 0) < need or not _relevant(query, v.get("tags", "")):
             continue
         files = [f for f in (v.get("videos") or {}).values()
                  if f.get("url") and f.get("width") and 1280 <= f["width"] <= 1920]

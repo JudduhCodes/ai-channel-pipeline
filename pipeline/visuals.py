@@ -97,6 +97,23 @@ def _anchor(mk: dict, words: list[list], starts: list[int]) -> int:
     return idx
 
 
+def _plain(md: str) -> str:
+    """Markdown as a chat app would show it: no ** or ## marks, tables as plain lines."""
+    out = []
+    for line in md.splitlines():
+        s = line.strip()
+        if re.fullmatch(r"[-*_ ]{3,}", s) or re.fullmatch(r"\|?[\s:|-]+\|?", s) and "-" in s:
+            continue  # horizontal rules and table separator rows
+        if s.startswith("|") and s.endswith("|"):
+            line = " · ".join(c.strip() for c in s.strip("|").split("|") if c.strip())
+        line = re.sub(r"^\s*#{1,6}\s+", "", line)
+        line = re.sub(r"(\*\*|__)(.+?)\1", r"\2", line)
+        line = re.sub(r"(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])", r"\1", line)
+        line = re.sub(r"`([^`]+)`", r"\1", line)
+        out.append(line.rstrip())
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip()
+
+
 def _demo_results(run: Path, n: int) -> dict | None:
     """The finished test for the n-th [DEMO] line, trimmed to what fits on screen."""
     path = run / "demo" / f"demo-{n}.json"
@@ -110,7 +127,7 @@ def _demo_results(run: Path, n: int) -> dict | None:
         "title": data["title"], "job": data["job"], "model": data.get("model", ""),
         "tasks": [{
             "label": t["label"], "version": t["version"], "human_minutes": t["human_minutes"],
-            "prompt": t["prompt"][:700], "output": t["output"][:1400],
+            "prompt": t["prompt"][:700], "output": _plain(t["output"])[:1400],
             "seconds": t["seconds"], "cost": t["cost"],
             "checks": [{"item": c["item"][:70], "passed": c["passed"]} for c in t["checks"]],
             "send": t.get("send"), "verdict_by": t.get("verdict_by", ""),
