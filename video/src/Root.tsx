@@ -1,12 +1,16 @@
 import React from "react";
 import { Composition } from "remotion";
 import { Main } from "./Main";
+import { ChannelBanner, ChannelIcon } from "./Brand";
 import type { Scenes } from "./types";
 import sample from "./sample-scenes.json";
 
 const FPS = 30;
 
 export const Root: React.FC = () => (
+  <>
+  <Composition id="ChannelIcon" component={ChannelIcon} width={800} height={800} fps={FPS} durationInFrames={1} />
+  <Composition id="ChannelBanner" component={ChannelBanner} width={2560} height={1440} fps={FPS} durationInFrames={1} />
   <Composition
     id="Main"
     component={Main as unknown as React.FC<Record<string, unknown>>}
@@ -19,4 +23,6 @@ export const Root: React.FC = () => (
       durationInFrames: Math.max(1, Math.ceil((((props as unknown as Scenes).duration || 10) + ((props as unknown as Scenes).intro ?? 0)) * FPS)),
     })}
   />
+
+  </>
 );

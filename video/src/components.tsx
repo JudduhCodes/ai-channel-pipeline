@@ -77,7 +77,7 @@ export const Brackets: React.FC<{ inset?: number; size?: number; color?: string;
   );
 };
 
-const monoLabel = (t: Theme, size = 22, color?: string): React.CSSProperties => ({
+export const monoLabel = (t: Theme, size = 22, color?: string): React.CSSProperties => ({
   fontFamily: t.mono, fontSize: size, letterSpacing: size * 0.18, textTransform: "uppercase", color: color ?? t.muted, fontWeight: 500,
 });
 
