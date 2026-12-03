@@ -80,7 +80,14 @@ class RefusedError(RuntimeError):
 
 
 def _text(message) -> str:
-    return "".join(b.text for b in message.content if b.type == "text")
+    """The final answer: text after the last tool call, so "I'll start by searching..." notes are left out."""
+    parts: list[str] = []
+    for b in message.content:
+        if b.type == "text":
+            parts.append(b.text)
+        elif b.type != "thinking" and b.type != "redacted_thinking":
+            parts = []  # a tool call or result: anything before it was a progress note
+    return "".join(parts) or "".join(b.text for b in message.content if b.type == "text")
 
 
 def _check(message) -> None:
