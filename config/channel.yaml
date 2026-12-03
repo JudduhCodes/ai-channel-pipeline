@@ -20,6 +20,7 @@ lanes:
 ai:
   model: "claude-opus-5-5"            # scripts, charts, B-roll picks
   research_model: "claude-opus-5-5"   # topics, research, follow-ups (the most expensive steps)
+  demo_model: "claude-opus-5-5"       # the AI that takes the on-screen tests (shown by name in the video)
 
 format:
   target_minutes: [12, 15]     # acceptable length of the finished video

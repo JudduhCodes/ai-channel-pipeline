@@ -58,6 +58,21 @@ narrator's real pace. It counts the spoken words afterwards and, if the draft is
 asks Claude to lengthen or trim it (at most twice). Each voice run measures the real pace and saves it to
 `runs/pace.json`, so the next script is sized to it.
 
+### On-screen tests (step 4b)
+
+When the script has a `[DEMO: ...]` line, run the test for real instead of recording your screen:
+
+```bash
+python -m pipeline demo runs/<folder>
+```
+
+Claude designs a small test from the demo line (clean and messy versions of real tasks, each with a
+checklist), shows you the tasks, and asks before running them. The AI under test (`ai: demo_model` in
+`config/channel.yaml`) gets each task once with no help; its answer, time and cost are saved, a separate
+check marks the checklist, and you give the verdict a person has to give: "would you send this as-is?".
+Results go to `runs/<folder>/demo/` (`demo-1.md` is the readable copy). The visuals step replays them on
+screen: the clean and messy task side by side, then a scorecard. Run it before `visuals`.
+
 ### Voice (step 4)
 
 Add `ELEVENLABS_API_KEY=` to `.env`, then:

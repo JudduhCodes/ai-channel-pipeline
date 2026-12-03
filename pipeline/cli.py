@@ -6,6 +6,7 @@
     python -m pipeline script runs/<folder>    # step 3: draft the narration script
     python -m pipeline voice-test "A" "B"      # compare voices on one sample
     python -m pipeline voice runs/<folder>     # step 4: narrate the script
+    python -m pipeline demo runs/<folder>      # step 4b: run the script's on-screen tests for real
     python -m pipeline visuals runs/<folder>   # step 5: graphics and the finished video
 """
 
@@ -14,7 +15,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from . import llm, steps, visuals, voice
+from . import demo, llm, steps, visuals, voice
 
 
 def main() -> None:
@@ -51,6 +52,11 @@ def main() -> None:
     vt.add_argument("names", nargs="+", help='Voice names, e.g. "Brian" "Alice"')
     vt.add_argument("--yes", action="store_true")
 
+    d = sub.add_parser("demo", help="Step 4b: run the script's [DEMO] tests for real and score them")
+    d.add_argument("run", type=Path, help="The run folder that holds script.md")
+    d.add_argument("--replan", action="store_true", help="Design a new test instead of reusing the saved one")
+    d.add_argument("--yes", action="store_true", help=argparse.SUPPRESS)
+
     vis = sub.add_parser("visuals", help="Step 5: animated graphics and the finished video")
     vis.add_argument("run", type=Path, help="The run folder that holds script.md and narration/")
     vis.add_argument("--draft", action="store_true", help="Quick half-size render to check timing")
@@ -79,6 +85,9 @@ def main() -> None:
     elif a.cmd == "visuals":
         out = visuals.render(a.run, a.draft, a.plan, a.browser, footage=not a.no_footage)
         print(f"Done: {out}")
+    elif a.cmd == "demo":
+        for path in demo.run_demos(a.run, a.replan, a.yes):
+            print(f"Results saved to {path} (readable copy: {path.with_suffix('.md')}).")
     elif a.cmd == "followup":
         path = steps.followup(a.run, a.focus)
         print(f"Follow-up added to the end of {path}. Check the Answers and Corrections sections.")

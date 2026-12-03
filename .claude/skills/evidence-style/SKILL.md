@@ -53,6 +53,13 @@ This look deliberately uses a near-black background, mono labels and capital-let
 advice (including the `frontend-design` skill) calls those defaults. Here they are JD's brief, so keep them.
 Use that advice for *new* things, such as thumbnails, without breaking these rules.
 
+## Demo replays
+
+`DemoReplay` (in `components.tsx`) shows a real test from `python -m pipeline demo`: a clean and a messy task
+side by side in live-test windows (prompt, the answer typing out, checklist ticks, time and cost, the
+human verdict), then a scorecard window. Cyan = clean brief / would send; red = messy brief / wouldn't send.
+The footer always says it's a replay of one try per task, not a benchmark. Keep it that honest.
+
 ## Adding something new (a chart kind, a scene, a thumbnail)
 
 1. Look at the references and the sheet.

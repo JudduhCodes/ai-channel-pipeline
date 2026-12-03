@@ -1,6 +1,6 @@
 import React from "react";
 import { AbsoluteFill, Audio, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
-import { Background, CaptionText, Hud, ChapterCard, ChartCard, DemoCard, Footage, QuoteCard } from "./components";
+import { Background, CaptionText, DemoReplay, Hud, ChapterCard, ChartCard, DemoCard, Footage, QuoteCard } from "./components";
 import { ThemeProvider, themes } from "./theme";
 import type { Scenes } from "./types";
 
@@ -42,7 +42,7 @@ const Video: React.FC<Scenes> = (props) => {
             <AbsoluteFill>
               {o.kind === "quote" ? <QuoteCard speaker={o.speaker} role={o.role} text={o.text} source={o.source} frames={frames} /> : null}
               {o.kind === "chart" ? <ChartCard spec={o.chart} frames={frames} /> : null}
-              {o.kind === "demo" ? <DemoCard text={o.text} frames={frames} /> : null}
+              {o.kind === "demo" ? (o.demo ? <DemoReplay demo={o.demo} frames={frames} /> : <DemoCard text={o.text} frames={frames} />) : null}
             </AbsoluteFill>
           </Sequence>
         );

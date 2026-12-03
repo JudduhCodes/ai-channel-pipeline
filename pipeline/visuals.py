@@ -97,6 +97,27 @@ def _anchor(mk: dict, words: list[list], starts: list[int]) -> int:
     return idx
 
 
+def _demo_results(run: Path, n: int) -> dict | None:
+    """The finished test for the n-th [DEMO] line, trimmed to what fits on screen."""
+    path = run / "demo" / f"demo-{n}.json"
+    if not path.exists():
+        return None
+    data = json.loads(path.read_text(encoding="utf-8"))
+    tasks = [t for t in data.get("tasks", []) if "output" in t]
+    if not tasks:
+        return None
+    return {
+        "title": data["title"], "job": data["job"], "model": data.get("model", ""),
+        "tasks": [{
+            "label": t["label"], "version": t["version"], "human_minutes": t["human_minutes"],
+            "prompt": t["prompt"][:700], "output": t["output"][:1400],
+            "seconds": t["seconds"], "cost": t["cost"],
+            "checks": [{"item": c["item"][:70], "passed": c["passed"]} for c in t["checks"]],
+            "send": t.get("send"),
+        } for t in tasks],
+    }
+
+
 def build_plan(run: Path) -> dict:
     script = (run / "script.md").read_text(encoding="utf-8")
     brief = json.loads((run / "brief.json").read_text(encoding="utf-8"))
@@ -147,7 +168,7 @@ def build_plan(run: Path) -> dict:
                    for r in chart_requests[len(charts):]]
 
     # Each graphic starts at its sentence. If two land together, the second waits for the first.
-    overlays, chart_i, prev_end = [], 0, 0.0
+    overlays, chart_i, demo_i, prev_end = [], 0, 0, 0.0
     for i, m in enumerate(markers):
         if m["kind"] == "CHART":
             spec = charts[chart_i].model_dump()
@@ -158,8 +179,16 @@ def build_plan(run: Path) -> dict:
             item = {"kind": "quote", **_quote(m["body"])}
             want = max(4.5, len(item["text"].split()) / 2.5 + 2.0)
         elif m["kind"] == "DEMO":
+            demo_i += 1
             item = {"kind": "demo", "text": m["body"]}
-            want = 6.0
+            results = _demo_results(run, demo_i)
+            if results:
+                item["demo"] = results
+                want = 26.0  # the replay runs while the narrator explains the test
+            else:
+                _say(f"  Demo {demo_i} has no results yet, so it shows as a placeholder. "
+                     f"Run: python -m pipeline demo {run}")
+                want = 6.0
         else:
             continue
         start = max(m["at"], prev_end + GAP)

@@ -1,9 +1,9 @@
 import React from "react";
 import {
-  AbsoluteFill, Easing, interpolate, OffthreadVideo, random, spring, staticFile, useCurrentFrame, useVideoConfig,
+  AbsoluteFill, Easing, interpolate, OffthreadVideo, random, Sequence, spring, staticFile, useCurrentFrame, useVideoConfig,
 } from "remotion";
 import { Theme, useTheme } from "./theme";
-import type { Caption, ChartSpec } from "./types";
+import type { Caption, ChartSpec, DemoResult, DemoTask } from "./types";
 
 const ease = Easing.bezier(0.16, 1, 0.3, 1);
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
@@ -314,7 +314,7 @@ const Window: React.FC<{ tag: string; file?: string; children: React.ReactNode; 
           {[0, 1, 2].map((i) => <div key={i} style={{ width: 11, height: 11, borderRadius: 6, border: "1.5px solid rgba(255,255,255,0.25)" }} />)}
         </div>
       </div>
-      <div style={{ flex: 1, position: "relative", display: "flex", flexDirection: "column", padding: "48px 64px", ...bodyStyle }}>{children}</div>
+      <div style={{ flex: 1, minHeight: 0, position: "relative", display: "flex", flexDirection: "column", padding: "48px 64px", ...bodyStyle }}>{children}</div>
     </div>
   );
 };
@@ -642,6 +642,144 @@ export const DemoCard: React.FC<{ text: string; frames: number }> = ({ text, fra
         <div style={{ fontFamily: t.body, fontSize: 48, color: t.text, textAlign: "center", marginTop: 30, maxWidth: 1300 }}>{text}</div>
       </div>
     </Panel>
+  );
+};
+
+// ---------- demo replay ----------
+
+const humanTime = (m: number) =>
+  m < 60 ? `${m} min` : m < 8 * 60 ? `${+(m / 60).toFixed(1)} h` : `${+(m / 480).toFixed(1)} day${m >= 960 ? "s" : ""}`;
+
+// The pair to replay side by side: the first messy task and the clean task closest to it in length.
+const pickPair = (tasks: DemoTask[]): DemoTask[] => {
+  const messy = tasks.find((x) => x.version === "messy");
+  const clean = tasks.filter((x) => x.version === "clean");
+  if (!messy || !clean.length) return tasks.slice(0, 2);
+  const c = clean.reduce((a, b) => (Math.abs(b.human_minutes - messy.human_minutes) < Math.abs(a.human_minutes - messy.human_minutes) ? b : a));
+  return [c, messy];
+};
+
+const Verdict: React.FC<{ send: boolean | null; size?: number }> = ({ send, size = 20 }) => {
+  const t = useTheme();
+  const color = send === true ? t.accent2 : send === false ? t.accent : t.muted;
+  return (
+    <span style={{ ...monoLabel(t, size, color), letterSpacing: 2, border: `1.5px solid ${color}`, padding: "3px 10px", borderRadius: 3 }}>
+      {send === true ? "Would send" : send === false ? "Wouldn't send" : "No verdict"}
+    </span>
+  );
+};
+
+// One task replayed: the prompt, the answer typing out, then the checklist ticking off.
+const TaskRun: React.FC<{ task: DemoTask; model: string; frames: number; delay: number }> = ({ task, model, frames, delay }) => {
+  const t = useTheme();
+  const frame = useCurrentFrame() - delay;
+  const typeEnd = frames * 0.55;
+  const shown = Math.floor(interpolate(frame, [20, typeEnd], [0, task.output.length], clamp));
+  const checksStart = typeEnd + 6;
+  const messy = task.version === "messy";
+  const passed = task.checks.filter((c) => c.passed).length;
+  const tag = messy ? t.accent : t.accent2;
+  return (
+    <Window tag={`live test / ${messy ? "messy" : "clean"} brief`} file={model} style={{ flex: 1, minWidth: 0 }} bodyStyle={{ padding: "26px 34px", gap: 16 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+        <span style={{ ...monoLabel(t, 18, tag), border: `1.5px solid ${tag}`, padding: "2px 10px", borderRadius: 3 }}>{task.version}</span>
+        <span style={{ ...monoLabel(t, 18) }}>~{humanTime(task.human_minutes)} for a person</span>
+      </div>
+      <div style={{ ...headline(t, 40), letterSpacing: 1 }}>{task.label}</div>
+      <div style={{ fontFamily: t.mono, fontSize: 17, lineHeight: 1.45, color: "rgba(232,229,222,0.5)", maxHeight: 75, overflow: "hidden",
+        borderLeft: "2px solid rgba(255,255,255,0.15)", paddingLeft: 14 }}>{task.prompt}</div>
+      <div style={{ position: "relative", flex: 1, minHeight: 0, overflow: "hidden", display: "flex", flexDirection: "column", justifyContent: "flex-end",
+        maskImage: "linear-gradient(transparent, black 30%)", WebkitMaskImage: "linear-gradient(transparent, black 30%)" }}>
+        <div style={{ fontFamily: t.body, fontSize: 20, lineHeight: 1.45, color: t.text, whiteSpace: "pre-wrap" }}>
+        {task.output.slice(0, shown)}
+        <span style={{ display: "inline-block", width: 10, height: 22, background: t.accent2, marginLeft: 3, verticalAlign: "middle",
+          opacity: shown < task.output.length && Math.floor(frame / 8) % 2 === 0 ? 1 : 0 }} />
+        </div>
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        {task.checks.slice(0, 4).map((c, i) => {
+          const p = interpolate(frame, [checksStart + i * 7, checksStart + i * 7 + 8], [0, 1], clamp);
+          return (
+            <div key={i} style={{ display: "flex", gap: 12, alignItems: "center", opacity: p, fontFamily: t.body, fontSize: 19,
+              color: c.passed ? "rgba(232,229,222,0.85)" : t.text }}>
+              <span style={{ fontFamily: t.mono, fontWeight: 700, color: c.passed ? t.accent2 : t.accent, width: 20 }}>{c.passed ? "✓" : "✗"}</span>
+              {c.item}
+            </div>
+          );
+        })}
+      </div>
+      <div style={{ display: "flex", alignItems: "center", gap: 20, opacity: interpolate(frame, [checksStart + 30, checksStart + 40], [0, 1], clamp) }}>
+        <span style={{ ...monoLabel(t, 18) }}>{Math.round(task.seconds)} s · ${task.cost.toFixed(2)} · checklist {passed}/{task.checks.length}</span>
+        <div style={{ flex: 1 }} />
+        <Verdict send={task.send} size={18} />
+      </div>
+    </Window>
+  );
+};
+
+// The whole test at a glance: every task, its length, its checklist score and the human verdict.
+const Scorecard: React.FC<{ demo: DemoResult }> = ({ demo }) => {
+  const t = useTheme();
+  const frame = useCurrentFrame();
+  const cols = "1fr 150px 130px 230px 220px";
+  return (
+    <Window tag="scorecard" file={`${slug(demo.title)}.csv`} style={{ flex: 1 }} bodyStyle={{ padding: "40px 60px" }}>
+      <div style={{ ...headline(t, 64), letterSpacing: 1.5 }}>{demo.title}</div>
+      <div style={{ ...monoLabel(t, 20), marginTop: 10, marginBottom: 30 }}>{demo.job} · tested on {demo.model}</div>
+      <div style={{ display: "grid", gridTemplateColumns: cols, gap: "0 24px", ...monoLabel(t, 18), paddingBottom: 12,
+        borderBottom: "1px solid rgba(255,255,255,0.15)" }}>
+        <span>Task</span><span>Person</span><span>Brief</span><span>Checklist</span><span>Verdict</span>
+      </div>
+      {demo.tasks.map((x, i) => {
+        const p = interpolate(frame, [6 + i * 6, 16 + i * 6], [0, 1], clamp);
+        const passed = x.checks.filter((c) => c.passed).length;
+        const share = x.checks.length ? passed / x.checks.length : 0;
+        return (
+          <div key={i} style={{ display: "grid", gridTemplateColumns: cols, gap: "0 24px", alignItems: "center", padding: "16px 0",
+            borderBottom: "1px solid rgba(255,255,255,0.06)", opacity: p, transform: `translateX(${(1 - p) * -20}px)` }}>
+            <span style={{ fontFamily: t.body, fontSize: 26, color: t.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{x.label}</span>
+            <span style={{ ...monoLabel(t, 20, "rgba(232,229,222,0.7)"), letterSpacing: 1 }}>~{humanTime(x.human_minutes)}</span>
+            <span style={{ ...monoLabel(t, 20, x.version === "messy" ? t.accent : t.accent2), letterSpacing: 1 }}>{x.version}</span>
+            <span style={{ display: "flex", alignItems: "center", gap: 12 }}>
+              <span style={{ width: 110, height: 10, background: "rgba(255,255,255,0.08)" }}>
+                <span style={{ display: "block", height: "100%", width: `${share * 100 * p}%`, background: share >= 0.75 ? t.accent2 : t.accent }} />
+              </span>
+              <span style={{ ...monoLabel(t, 20, t.text), letterSpacing: 1 }}>{passed}/{x.checks.length}</span>
+            </span>
+            <span><Verdict send={x.send} /></span>
+          </div>
+        );
+      })}
+      <div style={{ position: "absolute", left: 60, bottom: 30, ...monoLabel(t, 17, "rgba(232,229,222,0.45)"), letterSpacing: 2 }}>
+        Real output, replayed · one try per task, no help · not a benchmark
+      </div>
+    </Window>
+  );
+};
+
+// A real test from `python -m pipeline demo`: a clean and a messy task side by side, then the scorecard.
+export const DemoReplay: React.FC<{ demo: DemoResult; frames: number }> = ({ demo, frames }) => {
+  const op = useInOut(frames);
+  const enter = useEnter();
+  const frame = useCurrentFrame();
+  const pair = pickPair(demo.tasks);
+  const split = Math.round(frames * 0.58);
+  const runFrames = split - 10;
+  const showCard = frame >= split;
+  const cardIn = interpolate(frame, [split, split + 12], [0, 1], clamp);
+  return (
+    <AbsoluteFill style={{ padding: "110px 120px 230px", opacity: op }}>
+      {!showCard ? (
+        <div style={{ flex: 1, minHeight: 0, display: "flex", gap: 36, transform: `translateY(${(1 - enter) * 30}px)`,
+          opacity: interpolate(frame, [split - 10, split], [1, 0], clamp) }}>
+          {pair.map((task, i) => <TaskRun key={i} task={task} model={demo.model} frames={runFrames} delay={i * 8} />)}
+        </div>
+      ) : (
+        <div style={{ flex: 1, display: "flex", opacity: cardIn, transform: `scale(${0.98 + 0.02 * cardIn})` }}>
+          <Sequence from={split} layout="none"><Scorecard demo={demo} /></Sequence>
+        </div>
+      )}
+    </AbsoluteFill>
   );
 };
 

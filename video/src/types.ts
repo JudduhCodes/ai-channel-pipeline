@@ -19,7 +19,21 @@ export type ChartSpec = {
 export type Overlay =
   | { kind: "quote"; start: number; end: number; speaker: string; role?: string; text: string; source?: string }
   | { kind: "chart"; start: number; end: number; chart: ChartSpec }
-  | { kind: "demo"; start: number; end: number; text: string };
+  | { kind: "demo"; start: number; end: number; text: string; demo?: DemoResult };
+
+// A real test run by `python -m pipeline demo`, replayed on screen.
+export type DemoTask = {
+  label: string;
+  version: "clean" | "messy";
+  human_minutes: number;
+  prompt: string;
+  output: string;
+  seconds: number;
+  cost: number;
+  checks: { item: string; passed: boolean }[];
+  send: boolean | null;
+};
+export type DemoResult = { title: string; job: string; model: string; tasks: DemoTask[] };
 
 export type Broll = { start: number; end: number; src: string; query?: string };
 
