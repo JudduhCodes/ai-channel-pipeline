@@ -66,3 +66,104 @@ export const ChannelBanner: React.FC = () => {
     </ThemeProvider>
   );
 };
+
+// ---------- thumbnails (1280 x 720) ----------
+// The style guide's rules: one huge Barlow line of at most 4 words, one red element, a window or paper
+// scrap as the picture, the grid behind. It has to read at phone size.
+
+const Win: React.FC<{ tag: string; children: React.ReactNode; style?: React.CSSProperties }> = ({ tag, children, style }) => (
+  <div style={{ background: "rgba(21,23,26,0.96)", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 8,
+    boxShadow: "0 30px 70px rgba(0,0,0,0.65)", overflow: "hidden", ...style }}>
+    <div style={{ height: 40, borderBottom: "1px solid rgba(255,255,255,0.08)", display: "flex", alignItems: "center", gap: 10, padding: "0 16px",
+      ...monoLabel(t, 15, "rgba(232,229,222,0.6)"), textTransform: "lowercase" }}>
+      <div style={{ width: 9, height: 9, borderRadius: 5, background: "#3DD68C" }} />{tag}
+    </div>
+    {children}
+  </div>
+);
+
+const Frame: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <ThemeProvider id="evidence">
+    <AbsoluteFill style={{ background: t.base }}>
+      <Background />
+      <AbsoluteFill style={{ background: "radial-gradient(ellipse at 70% 45%, rgba(108,196,240,0.10), transparent 60%)" }} />
+      {children}
+      <Brackets inset={16} size={30} color="rgba(255,255,255,0.25)" />
+    </AbsoluteFill>
+  </ThemeProvider>
+);
+
+const Big: React.FC<{ children: React.ReactNode; size?: number; style?: React.CSSProperties }> = ({ children, size = 150, style }) => (
+  <div style={{ fontFamily: t.display, fontWeight: 700, fontSize: size, lineHeight: 0.92, color: t.text, textTransform: "uppercase",
+    letterSpacing: 1, textShadow: "0 6px 30px rgba(0,0,0,0.8)", ...style }}>{children}</div>
+);
+
+export type ThumbProps = { variant: "number" | "list" | "ladder" };
+
+export const Thumbnail: React.FC<ThumbProps> = ({ variant }) => {
+  if (variant === "number") {
+    return (
+      <Frame>
+        <div style={{ position: "absolute", left: 70, top: 225 }}>
+          <Big size={140}>Your job</Big>
+          <Big size={140} style={{ color: t.accent2 }}>Is next?</Big>
+        </div>
+        <Win tag="stanford · aug 2026" style={{ position: "absolute", right: 60, top: 200, width: 560, transform: "rotate(2deg)" }}>
+          <div style={{ padding: "26px 34px 30px", textAlign: "center" }}>
+            <div style={{ fontFamily: t.display, fontWeight: 700, fontSize: 230, lineHeight: 0.95, color: t.accent,
+              textShadow: `0 0 50px ${t.accent}77` }}>−19%</div>
+            <div style={{ ...monoLabel(t, 20, "rgba(232,229,222,0.7)"), marginTop: 10 }}>young workers, ai-exposed jobs</div>
+          </div>
+        </Win>
+      </Frame>
+    );
+  }
+  if (variant === "list") {
+    const tasks: [string, boolean][] = [["Draft the report", true], ["Check the invoices", true], ["Fix the spreadsheet", true],
+      ["Calm the angry client", false], ["Decide who to hire", false]];
+    return (
+      <Frame>
+        <div style={{ position: "absolute", left: 70, top: 110 }}>
+          <Big size={148}>AI takes</Big>
+          <Big size={148}>these</Big>
+          <Big size={148} style={{ color: t.accent2 }}>first</Big>
+        </div>
+        <Win tag="your_job.todo" style={{ position: "absolute", right: 60, top: 110, width: 560, transform: "rotate(1.5deg)" }}>
+          <div style={{ padding: "18px 30px 24px", display: "flex", flexDirection: "column", gap: 14 }}>
+            {tasks.map(([label, gone], i) => (
+              <div key={i} style={{ display: "flex", alignItems: "center", gap: 18, fontFamily: t.body, fontWeight: 600, fontSize: 34,
+                color: gone ? "rgba(232,229,222,0.45)" : t.text }}>
+                <div style={{ width: 30, height: 30, borderRadius: 4, border: `2px solid ${gone ? t.accent : "rgba(232,229,222,0.5)"}`,
+                  display: "flex", alignItems: "center", justifyContent: "center", color: t.accent, fontSize: 24, fontFamily: t.mono }}>{gone ? "✕" : ""}</div>
+                <span style={{ textDecoration: gone ? `line-through ${t.accent} 4px` : "none" }}>{label}</span>
+              </div>
+            ))}
+          </div>
+        </Win>
+      </Frame>
+    );
+  }
+  // ladder: rungs from easy (bottom, being taken) to judgment (top, holding)
+  const rungs = ["Judgment calls", "Messy, vague work", "Long projects", "Clear, checkable tasks"];
+  return (
+    <Frame>
+      <div style={{ position: "absolute", left: 70, top: 220 }}>
+        <Big size={132}>Which rung</Big>
+        <Big size={132} style={{ color: t.accent2 }}>goes first?</Big>
+      </div>
+      <div style={{ position: "absolute", right: 110, top: 70, width: 400, height: 580 }}>
+        <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 10, background: "rgba(232,229,222,0.75)" }} />
+        <div style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: 10, background: "rgba(232,229,222,0.75)" }} />
+        {rungs.map((r, i) => {
+          const last = i === rungs.length - 1;
+          return (
+            <div key={i} style={{ position: "absolute", left: 10, right: 10, top: 60 + i * 135, height: 64, display: "flex", alignItems: "center",
+              justifyContent: "center", background: last ? `${t.accent}33` : "rgba(108,196,240,0.10)",
+              border: last ? `3px dashed ${t.accent}` : "3px solid rgba(232,229,222,0.75)",
+              ...monoLabel(t, 19, last ? t.accent : "rgba(232,229,222,0.85)"), fontWeight: 700, letterSpacing: 2 }}>{r}</div>
+          );
+        })}
+      </div>
+    </Frame>
+  );
+};
