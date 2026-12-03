@@ -69,7 +69,7 @@ python -m pipeline demo runs/<folder>
 Claude designs a small test from the demo line (clean and messy versions of real tasks, each with a
 checklist), shows you the tasks, and asks before running them. The AI under test (`ai: demo_model` in
 `config/channel.yaml`) gets each task once with no help; its answer, time and cost are saved, a separate
-check marks the checklist, and you give the verdict a person has to give: "would you send this as-is?".
+check marks the checklist, and an AI reviewer playing an experienced professional decides "would I send this as-is?" (add `--ask` to give those verdicts yourself; the video says who judged).
 Results go to `runs/<folder>/demo/` (`demo-1.md` is the readable copy). The visuals step replays them on
 screen: the clean and messy task side by side, then a scorecard. Run it before `visuals`.
 

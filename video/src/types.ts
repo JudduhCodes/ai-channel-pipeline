@@ -32,6 +32,7 @@ export type DemoTask = {
   cost: number;
   checks: { item: string; passed: boolean }[];
   send: boolean | null;
+  verdict_by?: string; // "JD" or "AI reviewer"
 };
 export type DemoResult = { title: string; job: string; model: string; tasks: DemoTask[] };
 

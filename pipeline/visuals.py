@@ -113,7 +113,7 @@ def _demo_results(run: Path, n: int) -> dict | None:
             "prompt": t["prompt"][:700], "output": t["output"][:1400],
             "seconds": t["seconds"], "cost": t["cost"],
             "checks": [{"item": c["item"][:70], "passed": c["passed"]} for c in t["checks"]],
-            "send": t.get("send"),
+            "send": t.get("send"), "verdict_by": t.get("verdict_by", ""),
         } for t in tasks],
     }
 

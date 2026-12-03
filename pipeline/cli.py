@@ -55,6 +55,7 @@ def main() -> None:
     d = sub.add_parser("demo", help="Step 4b: run the script's [DEMO] tests for real and score them")
     d.add_argument("run", type=Path, help="The run folder that holds script.md")
     d.add_argument("--replan", action="store_true", help="Design a new test instead of reusing the saved one")
+    d.add_argument("--ask", action="store_true", help="Give the 'would you send it?' verdicts yourself")
     d.add_argument("--yes", action="store_true", help=argparse.SUPPRESS)
 
     vis = sub.add_parser("visuals", help="Step 5: animated graphics and the finished video")
@@ -86,7 +87,7 @@ def main() -> None:
         out = visuals.render(a.run, a.draft, a.plan, a.browser, footage=not a.no_footage)
         print(f"Done: {out}")
     elif a.cmd == "demo":
-        for path in demo.run_demos(a.run, a.replan, a.yes):
+        for path in demo.run_demos(a.run, a.replan, a.yes, a.ask):
             print(f"Results saved to {path} (readable copy: {path.with_suffix('.md')}).")
     elif a.cmd == "followup":
         path = steps.followup(a.run, a.focus)

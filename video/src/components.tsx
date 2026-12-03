@@ -737,7 +737,7 @@ const Scorecard: React.FC<{ demo: DemoResult }> = ({ demo }) => {
       <div style={{ ...monoLabel(t, 20), marginTop: 10, marginBottom: 30 }}>{demo.job} · tested on {demo.model}</div>
       <div style={{ display: "grid", gridTemplateColumns: cols, gap: "0 24px", ...monoLabel(t, 18), paddingBottom: 12,
         borderBottom: "1px solid rgba(255,255,255,0.15)" }}>
-        <span>Task</span><span>Person</span><span>Brief</span><span>Checklist</span><span>Verdict</span>
+        <span>Task</span><span>Person</span><span>Brief</span><span>Checklist</span><span>Send as-is?</span>
       </div>
       {demo.tasks.map((x, i) => {
         const p = interpolate(frame, [6 + i * 6, 16 + i * 6], [0, 1], clamp);
@@ -760,7 +760,7 @@ const Scorecard: React.FC<{ demo: DemoResult }> = ({ demo }) => {
         );
       })}
       <div style={{ position: "absolute", left: 60, bottom: 30, ...monoLabel(t, 17, "rgba(232,229,222,0.45)"), letterSpacing: 2 }}>
-        Real output, replayed · one try per task, no help · not a benchmark
+        Real output, replayed · one try per task, no help · {demo.tasks.some((x) => x.verdict_by === "AI reviewer") ? "verdicts by an AI reviewer · " : ""}not a benchmark
       </div>
     </Window>
   );
