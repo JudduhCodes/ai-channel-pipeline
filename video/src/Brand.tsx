@@ -123,12 +123,13 @@ export const Thumbnail: React.FC<ThumbProps> = ({ variant }) => {
       ["Calm the angry client", false], ["Decide who to hire", false]];
     return (
       <Frame>
-        <div style={{ position: "absolute", left: 70, top: 110 }}>
+        <AbsoluteFill style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: "0 60px 0 70px" }}>
+        <div>
           <Big size={148}>AI takes</Big>
           <Big size={148}>these</Big>
           <Big size={148} style={{ color: t.accent2 }}>first</Big>
         </div>
-        <Win tag="your_job.todo" style={{ position: "absolute", right: 60, top: 110, width: 560, transform: "rotate(1.5deg)" }}>
+        <Win tag="your_job.todo" style={{ width: 560, transform: "rotate(1.5deg)" }}>
           <div style={{ padding: "18px 30px 24px", display: "flex", flexDirection: "column", gap: 14 }}>
             {tasks.map(([label, gone], i) => (
               <div key={i} style={{ display: "flex", alignItems: "center", gap: 18, fontFamily: t.body, fontWeight: 600, fontSize: 34,
@@ -140,6 +141,7 @@ export const Thumbnail: React.FC<ThumbProps> = ({ variant }) => {
             ))}
           </div>
         </Win>
+        </AbsoluteFill>
       </Frame>
     );
   }
