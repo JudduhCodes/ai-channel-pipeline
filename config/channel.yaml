@@ -16,8 +16,10 @@ lanes:
     description: "Who is winning between labs, chipmakers and countries, and why it matters to the viewer."
 
 format:
-  target_minutes: [12, 15]
-  words_per_minute: 150        # narration pace used to size scripts
+  target_minutes: [12, 15]     # acceptable length of the finished video
+  aim_minutes: 14              # what the script step aims for
+  words_per_minute: 170        # Dean's pace (measured Dec 3 2026: about 173 in the voice test).
+                               # After each voice run the real pace is saved to runs/pace.json and used instead.
   chapter_minutes: [2, 3]
   narration: "AI voice"
 

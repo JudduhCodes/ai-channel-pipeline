@@ -230,6 +230,31 @@ def _confirm(chars: int, yes: bool) -> None:
         raise SystemExit("Stopped. Nothing was sent to ElevenLabs.")
 
 
+def _pace_file() -> Path:
+    return Path(__file__).resolve().parent.parent / "runs" / "pace.json"
+
+
+def measured_pace() -> int | None:
+    """Median words a minute over the last five narrations, or None before the first one."""
+    try:
+        runs = json.loads(_pace_file().read_text(encoding="utf-8"))[-5:]
+    except (OSError, ValueError):
+        return None
+    paces = sorted(r["wpm"] for r in runs if r.get("wpm"))
+    return paces[len(paces) // 2] if paces else None
+
+
+def _record_pace(run: Path, voice_name: str, words: int, seconds: float) -> None:
+    f = _pace_file()
+    try:
+        runs = json.loads(f.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        runs = []
+    runs.append({"run": run.name, "voice": voice_name, "words": words, "seconds": round(seconds, 1),
+                 "wpm": round(words / seconds * 60)})
+    f.write_text(json.dumps(runs, indent=2), encoding="utf-8")
+
+
 def narrate(run: Path, voice: str = "", yes: bool = False) -> Path:
     script = (run / "script.md").read_text(encoding="utf-8")
     chapters = narration_chapters(script)
@@ -273,6 +298,13 @@ def narrate(run: Path, voice: str = "", yes: bool = False) -> Path:
     (out / "manifest.json").write_text(json.dumps(
         {"voice": name, "voice_id": voice_id, "model": _settings().get("model", "eleven_multilingual_v2"),
          "characters": total, "chapters": manifest}, indent=2), encoding="utf-8")
+
+    words = sum(len(t.split()) for _, t in chapters)
+    _record_pace(run, name, words, clock)
+    lo, hi = config.channel()["format"]["target_minutes"]
+    verdict = "within" if lo * 60 <= clock <= hi * 60 else "OUTSIDE"
+    _say(f"Narration length: {int(clock // 60)} min {int(clock % 60)} s ({verdict} the {lo} to {hi} minute target). "
+         f"{name} read {words:,} words at {round(words / clock * 60)} words a minute; the next script is sized to that pace.")
     return full
 
 

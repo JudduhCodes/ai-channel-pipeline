@@ -53,6 +53,11 @@ python -m pipeline script runs/2026-12-02-why-2027-could-change-every-office-job
   --angle "Jobs with an answer key go first; judgment work gets more valuable"
 ```
 
+The script step sizes the script to the video length in `config/channel.yaml` (`format: aim_minutes`) at the
+narrator's real pace. It counts the spoken words afterwards and, if the draft is too short or too long,
+asks Claude to lengthen or trim it (at most twice). Each voice run measures the real pace and saves it to
+`runs/pace.json`, so the next script is sized to it.
+
 ### Voice (step 4)
 
 Add `ELEVENLABS_API_KEY=` to `.env`, then:
