@@ -674,26 +674,35 @@ const TaskRun: React.FC<{ task: DemoTask; model: string; frames: number; delay: 
   const t = useTheme();
   const frame = useCurrentFrame() - delay;
   const typeEnd = frames * 0.55;
-  const shown = Math.floor(interpolate(frame, [20, typeEnd], [0, task.output.length], clamp));
+  const shown = Math.floor(interpolate(frame, [28, typeEnd], [0, task.output.length], clamp));
   const checksStart = typeEnd + 6;
   const messy = task.version === "messy";
   const passed = task.checks.filter((c) => c.passed).length;
   const tag = messy ? t.accent : t.accent2;
   return (
-    <Window tag={`live test / ${messy ? "messy" : "clean"} brief`} file={model} style={{ flex: 1, minWidth: 0 }} bodyStyle={{ padding: "26px 34px", gap: 16 }}>
+    <Window tag={`chat / ${messy ? "messy" : "clean"} brief`} file={model} style={{ flex: 1, minWidth: 0 }} bodyStyle={{ padding: "26px 34px", gap: 16 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
         <span style={{ ...monoLabel(t, 18, tag), border: `1.5px solid ${tag}`, padding: "2px 10px", borderRadius: 3 }}>{task.version}</span>
         <span style={{ ...monoLabel(t, 18) }}>~{humanTime(task.human_minutes)} for a person</span>
       </div>
-      <div style={{ ...headline(t, 40), letterSpacing: 1 }}>{task.label}</div>
-      <div style={{ fontFamily: t.mono, fontSize: 17, lineHeight: 1.45, color: "rgba(232,229,222,0.5)", maxHeight: 75, overflow: "hidden",
-        borderLeft: "2px solid rgba(255,255,255,0.15)", paddingLeft: 14 }}>{task.prompt}</div>
+      <div style={{ ...headline(t, 36), letterSpacing: 1 }}>{task.label}</div>
+      {/* A plain chat: the task as the user's message on the right, the AI's reply streaming in below. */}
       <div style={{ position: "relative", flex: 1, minHeight: 0, overflow: "hidden", display: "flex", flexDirection: "column", justifyContent: "flex-end",
-        maskImage: "linear-gradient(transparent, black 30%)", WebkitMaskImage: "linear-gradient(transparent, black 30%)" }}>
-        <div style={{ fontFamily: t.body, fontSize: 20, lineHeight: 1.45, color: t.text, whiteSpace: "pre-wrap" }}>
-        {task.output.slice(0, shown)}
-        <span style={{ display: "inline-block", width: 10, height: 22, background: t.accent2, marginLeft: 3, verticalAlign: "middle",
-          opacity: shown < task.output.length && Math.floor(frame / 8) % 2 === 0 ? 1 : 0 }} />
+        gap: 14, maskImage: "linear-gradient(transparent, black 22%)", WebkitMaskImage: "linear-gradient(transparent, black 22%)" }}>
+        <div style={{ alignSelf: "flex-end", maxWidth: "82%", background: "rgba(108,196,240,0.12)", border: "1px solid rgba(108,196,240,0.25)",
+          borderRadius: "16px 16px 4px 16px", padding: "12px 16px", fontFamily: t.body, fontSize: 18, lineHeight: 1.4,
+          color: "rgba(232,229,222,0.8)", maxHeight: 112, overflow: "hidden", flexShrink: 0,
+          opacity: interpolate(frame, [0, 8], [0, 1], clamp), transform: `translateY(${interpolate(frame, [0, 8], [12, 0], clamp)}px)` }}>
+          {task.prompt}
+        </div>
+        <div style={{ display: "flex", gap: 12, alignItems: "flex-start", opacity: interpolate(frame, [12, 18], [0, 1], clamp) }}>
+          <div style={{ width: 30, height: 30, borderRadius: 15, flexShrink: 0, border: `1.5px solid ${t.accent2}`, display: "flex",
+            alignItems: "center", justifyContent: "center", fontFamily: t.mono, fontSize: 12, fontWeight: 700, color: t.accent2 }}>AI</div>
+          <div style={{ flex: 1, minWidth: 0, fontFamily: t.body, fontSize: 20, lineHeight: 1.45, color: t.text, whiteSpace: "pre-wrap" }}>
+            {shown === 0 && frame > 12 ? <span style={{ color: t.muted }}>{"thinking" + ".".repeat(1 + (Math.floor(frame / 6) % 3))}</span> : task.output.slice(0, shown)}
+            <span style={{ display: "inline-block", width: 10, height: 22, background: t.accent2, marginLeft: 3, verticalAlign: "middle",
+              opacity: shown > 0 && shown < task.output.length && Math.floor(frame / 8) % 2 === 0 ? 1 : 0 }} />
+          </div>
         </div>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>

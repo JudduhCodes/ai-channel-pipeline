@@ -56,7 +56,7 @@ Use that advice for *new* things, such as thumbnails, without breaking these rul
 ## Demo replays
 
 `DemoReplay` (in `components.tsx`) shows a real test from `python -m pipeline demo`: a clean and a messy task
-side by side in live-test windows (prompt, the answer typing out, checklist ticks, time and cost, the
+side by side as plain chats (the task as the user's bubble on the right, the AI reply typing out below, checklist ticks, time and cost, the
 human verdict), then a scorecard window. Cyan = clean brief / would send; red = messy brief / wouldn't send.
 The footer always says it's a replay of one try per task, not a benchmark. Keep it that honest.
 
