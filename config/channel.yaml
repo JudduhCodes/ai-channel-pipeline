@@ -25,7 +25,7 @@ ai:
 format:
   target_minutes: [12, 15]     # acceptable length of the finished video
   aim_minutes: 14              # what the script step aims for
-  words_per_minute: 170        # Dean's pace (measured Dec 3 2026: about 173 in the voice test).
+  words_per_minute: 148        # Dean's real pace on a full script (Dec 3 2026: 2,521 words in 17 min 4 s).
                                # After each voice run the real pace is saved to runs/pace.json and used instead.
   chapter_minutes: [2, 3]
   narration: "AI voice"
