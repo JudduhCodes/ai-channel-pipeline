@@ -46,7 +46,9 @@ people's words come up as transcripts on paper, and chapters are exhibits.
 5. **Calm motion.** One entrance per element (spring, about 0.6s), numbers count up, bars grow, quotes and
    exhibit labels type out, a stamp lands last. No bounces, spins, whip pans or flashy transitions.
 6. **Easy on the eyes.** Keep it dark. Paper is dimmed, never white. Nothing bright fills the screen.
-7. Captions: the sentence being read, with unsaid words dimmed. They sit big on the left when the
+7. **Every video opens on the title card** (`IntroCard`): "Case file opened" types out, the title comes up in
+   brackets, then it fades into the narration. Length is `brand: intro_seconds` (3) in `config/channel.yaml`.
+8. Captions: the sentence being read, with unsaid words dimmed. They sit big on the left when the
    screen is empty, and small at the bottom under a window.
 
 This look deliberately uses a near-black background, mono labels and capital-letter labels. Generic design
