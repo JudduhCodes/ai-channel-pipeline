@@ -42,7 +42,7 @@ def propose_topics(count: int = 5, days: int = 14) -> Path:
     llm._say("Finding topic ideas. This takes about 3 to 8 minutes.")
     system = _fill(config.prompt("topics"), channel=config.channel_brief(), count=count, days=days)
     notes = llm.write(system, f"Today is {date.today().isoformat()}. Find and rank {count} topics.",
-                      web=llm.web_tools(searches=8, pages=4, page_tokens=6000), effort="medium")
+                      web=llm.web_tools(searches=8, pages=4, page_tokens=6000), effort="medium", step="research")
     out = config.RUNS / f"topics-{date.today().isoformat()}"
     out.mkdir(parents=True, exist_ok=True)
     (out / "topics.md").write_text(notes, encoding="utf-8")
@@ -67,7 +67,7 @@ def research(title: str, lane: str = "", claim: str = "", notes: str = "") -> Pa
         claim=claim or "work it out from the title", notes=notes or "none",
     )
     pack = llm.write(system, f"Today is {date.today().isoformat()}. Build the research pack.",
-                     web=llm.web_tools(searches=20, pages=10, page_tokens=15000), effort="high")
+                     web=llm.web_tools(searches=20, pages=10, page_tokens=15000), effort="high", step="research")
     run = config.new_run_dir(title)
     (run / "brief.json").write_text(json.dumps(
         {"title": title, "lane": lane, "claim": claim, "notes": notes}, indent=2), encoding="utf-8")
@@ -91,7 +91,7 @@ def followup(run: Path, focus: str = "") -> Path:
         today=today, research=pack,
     )
     notes = llm.write(system, f"Today is {today}. Fill the gaps.",
-                      web=llm.web_tools(searches=12, pages=8, page_tokens=12000), effort="high")
+                      web=llm.web_tools(searches=12, pages=8, page_tokens=12000), effort="high", step="research")
     (run / f"followup-{today}.md").write_text(notes, encoding="utf-8")
     path.write_text(pack.rstrip() + "\n\n---\n\n" + notes.strip() + "\n", encoding="utf-8")
     return path
@@ -154,7 +154,7 @@ def draft_script(run: Path, framing: str = "", angle: str = "") -> Path:
         research=pack,
     )
     llm._say(f"Writing the script (aiming for {words:,} words, about {minutes} minutes). This takes about 3 to 6 minutes.")
-    script = llm.write(system, "Write the full script now.", effort="high")
+    script = llm.write(system, "Write the full script now.", effort="high", step="script")
     path = run / "script.md"
     path.write_text(script, encoding="utf-8")
 
@@ -170,7 +170,7 @@ def draft_script(run: Path, framing: str = "", angle: str = "") -> Path:
         table = "\n".join(f"- {t}: {n:,}" for t, n in counts)
         direction = (EXPAND if short else TRIM).format(diff=abs(words - count))
         script = llm.write(system, REVISE.format(count=count, lo=lo, hi=hi, words=words, table=table,
-                                                 direction=direction, script=script), effort="medium")
+                                                 direction=direction, script=script), effort="medium", step="script")
         path.write_text(script, encoding="utf-8")
 
     count = sum(n for _, n in spoken_words(script))
