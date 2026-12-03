@@ -1,6 +1,7 @@
-"""Stock footage behind the narration, from Pexels (free to use, no attribution required).
+"""Stock footage behind the narration, from Pixabay or Pexels (both free to use, no credit required).
 
-Called by the visuals step. Needs PEXELS_API_KEY in .env (free key at pexels.com/api).
+Called by the visuals step. Needs PIXABAY_API_KEY (free at pixabay.com/api/docs) or PEXELS_API_KEY in .env.
+Pixabay is used when both are set.
 """
 
 from __future__ import annotations
@@ -15,7 +16,8 @@ from pydantic import BaseModel
 from . import config, llm
 from .llm import _say
 
-API = "https://api.pexels.com/videos/search"
+PEXELS_API = "https://api.pexels.com/videos/search"
+PIXABAY_API = "https://pixabay.com/api/videos/"
 MIN_SEGMENT = 3.5   # seconds; shorter gaps keep the plain background
 MAX_SEGMENT = 8.0   # cut to a new shot at least this often
 
@@ -29,8 +31,17 @@ class Picks(BaseModel):
     picks: list[Pick]
 
 
+def _key(name: str) -> str:
+    return os.environ.get(name, "").strip()
+
+
+def provider() -> str:
+    """Which stock site to use: "Pixabay", "Pexels", or "" when there's no key."""
+    return "Pixabay" if _key("PIXABAY_API_KEY") else "Pexels" if _key("PEXELS_API_KEY") else ""
+
+
 def available() -> bool:
-    return bool(os.environ.get("PEXELS_API_KEY", "").strip())
+    return bool(provider())
 
 
 def segments(captions: list[dict], busy: list[tuple[float, float]]) -> list[dict]:
@@ -53,7 +64,32 @@ def segments(captions: list[dict], busy: list[tuple[float, float]]) -> list[dict
 
 
 def _search(query: str, need: float, used: set[int]) -> dict | None:
-    r = requests.get(API, headers={"Authorization": os.environ["PEXELS_API_KEY"].strip()},
+    return _search_pixabay(query, need, used) if provider() == "Pixabay" else _search_pexels(query, need, used)
+
+
+def _search_pixabay(query: str, need: float, used: set[int]) -> dict | None:
+    r = requests.get(PIXABAY_API, params={"key": _key("PIXABAY_API_KEY"), "q": query[:100], "video_type": "film",
+                                         "safesearch": "true", "per_page": 20}, timeout=30)
+    if r.status_code in (400, 401, 403) and "key" in r.text.lower():
+        raise SystemExit("Pixabay rejected the API key. Check PIXABAY_API_KEY in .env.")
+    if r.status_code == 429:
+        _say("    Pixabay says we're searching too fast; skipping this clip.")
+        return None
+    r.raise_for_status()
+    for v in r.json().get("hits", []):
+        if v["id"] in used or v.get("duration", 0) < need:
+            continue
+        files = [f for f in (v.get("videos") or {}).values()
+                 if f.get("url") and f.get("width") and 1280 <= f["width"] <= 1920]
+        if not files:
+            continue
+        best = max(files, key=lambda f: f["width"])
+        return {"id": v["id"], "link": best["url"], "page": v.get("pageURL", ""), "author": v.get("user", "")}
+    return None
+
+
+def _search_pexels(query: str, need: float, used: set[int]) -> dict | None:
+    r = requests.get(PEXELS_API, headers={"Authorization": _key("PEXELS_API_KEY")},
                      params={"query": query, "orientation": "landscape", "size": "medium", "per_page": 15},
                      timeout=30)
     if r.status_code in (401, 403):
@@ -110,8 +146,8 @@ def add_broll(plan: dict, public: Path) -> None:
         cache[q] = hit
         clips.append({"kind": "broll", "start": round(s["start"], 3), "end": round(s["end"], 3),
                       "src": f"broll/{name}", "query": q})
-        credits.append(f"{hit['author']} on Pexels: {hit['page']}")
+        credits.append(f"{hit['author']} on {provider()}: {hit['page']}")
     cache_file.write_text(json.dumps(cache, indent=2), encoding="utf-8")
     plan["broll"] = clips
     (public.parent / "footage-credits.txt").write_text(
-        "Stock footage (Pexels license, credit optional):\n" + "\n".join(credits) + "\n", encoding="utf-8")
+        f"Stock footage ({provider()} license, credit optional):\n" + "\n".join(credits) + "\n", encoding="utf-8")

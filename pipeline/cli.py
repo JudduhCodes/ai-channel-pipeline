@@ -64,7 +64,7 @@ def main() -> None:
     vis.add_argument("run", type=Path, help="The run folder that holds script.md and narration/")
     vis.add_argument("--draft", action="store_true", help="Quick half-size render to check timing")
     vis.add_argument("--plan", action="store_true", help="Only write video/scenes.json, don't render")
-    vis.add_argument("--no-footage", action="store_true", help="Skip Pexels stock footage")
+    vis.add_argument("--no-footage", action="store_true", help="Skip stock footage")
     vis.add_argument("--browser", default="", help=argparse.SUPPRESS)
 
     a = p.parse_args()

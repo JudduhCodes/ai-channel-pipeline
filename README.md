@@ -94,7 +94,7 @@ python -m pipeline visuals runs/<folder> --draft   # quick half-size render to c
 python -m pipeline visuals runs/<folder>           # full 1080p video -> runs/<folder>/video/
 ```
 
-Stock footage: add a free Pexels key (pexels.com/api) as `PEXELS_API_KEY=` in `.env`, and quiet stretches of narration get matching footage behind the captions. Credits are listed in `video/footage-credits.txt` (optional under the Pexels license). Use `--no-footage` to skip it.
+Stock footage: add a free Pixabay key (shown on pixabay.com/api/docs once you're logged in) as `PIXABAY_API_KEY=` in `.env` (a Pexels key as `PEXELS_API_KEY=` also works), and quiet stretches of narration get matching footage behind the captions. Credits are listed in `video/footage-credits.txt` (optional under both licenses). Use `--no-footage` to skip it.
 
 Charts are built from the script's `[CHART: ...]` notes using only numbers in the research pack, and show their source on screen. `[QUOTE: ...]` becomes a quote card. `[DEMO: ...]` becomes a dashed placeholder card for a demo you record yourself. To change the look (colors, fonts, layouts), edit `video/src/theme.ts` and `video/src/components.tsx`, or preview with `cd video` then `npx remotion studio`.
 

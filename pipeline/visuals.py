@@ -246,7 +246,7 @@ def render(run: Path, draft: bool = False, plan_only: bool = False, browser: str
     if footage and broll.available():
         broll.add_broll(plan, public)
     elif footage:
-        _say("  No PEXELS_API_KEY in .env, so no stock footage this time (free key at pexels.com/api).")
+        _say("  No PIXABAY_API_KEY in .env, so no stock footage this time (free key at pixabay.com/api/docs).")
     shutil.copyfile(run / "narration" / "narration.mp3", public / "narration.mp3")
     scenes = out_dir / "scenes.json"
     scenes.write_text(json.dumps(plan, indent=2), encoding="utf-8")
