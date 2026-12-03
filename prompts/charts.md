@@ -4,7 +4,7 @@ Use only numbers, dates and labels that appear in the research pack below. Never
 
 Chart kinds:
 - "big_number": one striking number. values has one entry, labels has one entry describing it.
-- "bar": compare two to eight values of the same unit. labels and values have the same length. Keep labels under 35 characters.
+- "bar": compare two to eight values of the same unit (never more than eight: if the data has more, keep the eight that matter most and say which in the subtitle). labels and values have the same length. Keep labels under 35 characters.
 - "comparison": two or three big numbers side by side, possibly in different units. Put units in labels.
 - "timeline": dated events in order. Each label is "date | event", for example "Oct 12 | Bankruptcy filing". values is empty.
 - "statement": no numbers; just the title (and an optional subtitle).

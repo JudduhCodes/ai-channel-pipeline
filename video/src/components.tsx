@@ -74,7 +74,7 @@ export const Hud: React.FC<{ chapter?: { number: number; title: string }; channe
       </div>
       <div style={{ position: "absolute", right: 56, top: 44, maxWidth: 1000, textAlign: "right", whiteSpace: "nowrap", overflow: "hidden",
         textOverflow: "ellipsis", ...monoLabel(t, 20, "rgba(232,229,222,0.45)") }}>{where}</div>
-      <div style={{ position: "absolute", left: 56, bottom: 40, ...monoLabel(t, 18, "rgba(232,229,222,0.22)") }}>{channel}</div>
+      <div style={{ position: "absolute", left: 56, bottom: 40, ...monoLabel(t, 18, "rgba(232,229,222,0.22)") }}>{/^tbd$/i.test(channel.trim()) ? "" : channel}</div>
     </AbsoluteFill>
   );
 };
@@ -458,7 +458,10 @@ const BarChart: React.FC<{ spec: ChartSpec }> = ({ spec }) => {
   const frame = useCurrentFrame();
   const max = Math.max(...spec.values.map(Math.abs), 1);
   const n = spec.values.length;
-  const rowH = Math.min(110, 520 / Math.max(n, 1));
+  // The evidence window has less room, so long charts get thinner rows instead of spilling out.
+  // Room left in the window depends on how many lines the subtitle takes.
+  const sub = spec.subtitle ? (spec.subtitle.length > 80 ? 90 : 45) : 0;
+  const rowH = Math.min(110, (t.id === "evidence" ? 430 - sub : 520) / Math.max(n, 1));
   if (t.id === "evidence") {
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: rowH * 0.3, borderLeft: "1px solid rgba(255,255,255,0.25)", paddingLeft: 0, marginLeft: 420 }}>
@@ -469,11 +472,12 @@ const BarChart: React.FC<{ spec: ChartSpec }> = ({ spec }) => {
           return (
             <div key={i} style={{ display: "flex", alignItems: "center", height: rowH * 0.72, position: "relative" }}>
               <div style={{ position: "absolute", right: "100%", width: 400, paddingRight: 28, textAlign: "right",
-                ...monoLabel(t, 22, hi ? t.text : t.muted), letterSpacing: 1.5, lineHeight: 1.3 }}>{spec.labels[i]}</div>
+                ...monoLabel(t, Math.min(22, rowH * 0.42), hi ? t.text : t.muted), letterSpacing: 1.5, lineHeight: 1.2,
+                whiteSpace: rowH < 60 ? "nowrap" : "normal", overflow: "hidden", textOverflow: "ellipsis" }}>{spec.labels[i]}</div>
               <div style={{ height: rowH * 0.62, width: `${(Math.abs(v) / max) * 74 * p}%`, minWidth: 3,
                 background: `linear-gradient(90deg, ${c}22, ${c}88)`, borderRight: `3px solid ${c}`,
                 boxShadow: hi ? `0 0 30px ${c}44` : undefined }} />
-              <div style={{ ...numberStyle(t, 52, hi), color: hi ? t.accent : t.text, marginLeft: 24, opacity: p }}>{fmt(v * p, spec, v)}</div>
+              <div style={{ ...numberStyle(t, Math.min(52, rowH * 0.75), hi), color: hi ? t.accent : t.text, marginLeft: 24, opacity: p }}>{fmt(v * p, spec, v)}</div>
             </div>
           );
         })}

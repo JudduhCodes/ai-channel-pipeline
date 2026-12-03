@@ -35,6 +35,7 @@ Format:
 - Where a chart should appear, write `[CHART: <what it shows>, data from "<research pack section>"]` on its own line.
 - Where a demo or on-screen test of the claim would help, write `[DEMO: <what to show>]` on its own line.
 - Put every `[QUOTE]`, `[CHART]` and `[DEMO]` line directly before the sentence it goes with. The graphic appears when the narrator reaches that sentence.
+- Keep the screen busy: plan a `[CHART]` or `[QUOTE]` about every 30 to 45 seconds of narration (roughly every 80 to 110 words), in every chapter, including the opening and the last chapter. Open the video with one in the first sentence. When a stretch has no data, use `[CHART: Statement: <the point in under 20 words>]` to put the key idea on screen. Bar charts show eight items at most.
 - After the script, add `## Sources used` listing every source you drew on.
 
 Research pack:
