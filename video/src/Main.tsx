@@ -17,7 +17,13 @@ const Video: React.FC<Scenes> = (props) => {
   const footageNow = (props.broll ?? []).some((b) => t >= b.start && t < b.end);
   const chapterNow = props.chapters.some((c) => c.number > 0 && t >= c.start && t < c.start + (c.card ?? CHAPTER_CARD_SECONDS));
   const caption = props.captions.find((c) => t >= c.start && t < c.end);
-  const compact = overlayNow || (footageNow && (theme.footage === "photo" || theme.footage === "window"));
+  // Small captions at the bottom while a graphic (or windowed footage) is up, big ones otherwise.
+  // Decided once per caption, so a caption never jumps between the two sizes while it is on screen.
+  const smallForFootage = theme.footage === "photo" || theme.footage === "window";
+  const busy = (a: number, b: number) =>
+    props.overlays.some((o) => o.start < b - 0.05 && o.end > a + 0.05) ||
+    (smallForFootage && (props.broll ?? []).some((x) => x.start < b - 0.05 && x.end > a + 0.05));
+  const compact = caption ? busy(caption.start, caption.end) : overlayNow || (footageNow && smallForFootage);
   const chapter = [...props.chapters].reverse().find((c) => t >= c.start);
 
   return (
