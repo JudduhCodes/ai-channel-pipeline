@@ -323,6 +323,8 @@ def render(run: Path, draft: bool = False, plan_only: bool = False, browser: str
            f"--props={scenes.resolve()}", f"--public-dir={public.resolve()}"]
     if draft:
         cmd += ["--scale=0.5", "--crf=28"]
+    else:
+        cmd += ["--crf=15"]  # more detail in dark gradients, so YouTube's re-encode has less to smear
     if browser:
         cmd += [f"--browser-executable={browser}"]
     _say("Rendering the video. A full render can take 10 to 30 minutes on a laptop.")

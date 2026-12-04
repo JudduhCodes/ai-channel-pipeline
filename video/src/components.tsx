@@ -102,6 +102,24 @@ export const Hud: React.FC<{ chapter?: { number: number; title: string }; channe
   );
 };
 
+// A faint, fixed layer of light and dark grain over the whole frame. Smooth dark gradients (the glow, the
+// vignette) otherwise show visible steps ("banding"), and YouTube's compression makes the steps worse.
+const GRAIN = (color: string) =>
+  `url("data:image/svg+xml;utf8,${encodeURIComponent(
+    `<svg xmlns='http://www.w3.org/2000/svg' width='256' height='256'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' seed='${color === "w" ? 3 : 9}' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 ${color === "w" ? 1 : 0}  0 0 0 0 ${color === "w" ? 1 : 0}  0 0 0 0 ${color === "w" ? 1 : 0}  0 0 0 1.6 -0.55'/></filter><rect width='100%' height='100%' filter='url(#g)'/></svg>`,
+  )}")`;
+
+export const Dither: React.FC = () => {
+  const t = useTheme();
+  if (!t.dark) return null;
+  return (
+    <AbsoluteFill style={{ pointerEvents: "none" }}>
+      <AbsoluteFill style={{ backgroundImage: GRAIN("w"), opacity: 0.035 }} />
+      <AbsoluteFill style={{ backgroundImage: GRAIN("k"), opacity: 0.05 }} />
+    </AbsoluteFill>
+  );
+};
+
 export const Background: React.FC = () => {
   const t = useTheme();
   const frame = useCurrentFrame();

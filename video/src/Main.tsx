@@ -1,6 +1,6 @@
 import React from "react";
 import { AbsoluteFill, Audio, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
-import { ArticleCard, Background, CaptionText, IntroCard, SfxProvider, DemoReplay, Hud, ChapterCard, ChartCard, DemoCard, Footage, QuoteCard } from "./components";
+import { ArticleCard, Background, Dither, CaptionText, IntroCard, SfxProvider, DemoReplay, Hud, ChapterCard, ChartCard, DemoCard, Footage, QuoteCard } from "./components";
 import { ThemeProvider, themes } from "./theme";
 import type { Scenes } from "./types";
 
@@ -62,6 +62,7 @@ const Video: React.FC<Scenes> = (props) => {
             <ChapterCard number={c.number} title={c.title} frames={f(CHAPTER_CARD_SECONDS)} />
           </Sequence>
         ))}
+      <Dither />
     </AbsoluteFill>
   );
 };
@@ -100,6 +101,7 @@ const IntroScreen: React.FC<Scenes & { frames: number }> = ({ title, channel, st
       <Background />
       <Hud channel={channel} />
       <IntroCard title={title} frames={frames} />
+      <Dither />
     </AbsoluteFill>
   );
 };
