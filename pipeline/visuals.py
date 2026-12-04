@@ -291,17 +291,25 @@ def _ensure_node_modules() -> None:
 
 
 def render(run: Path, draft: bool = False, plan_only: bool = False, browser: str = "",
-           footage: bool = True) -> Path:
-    _say("Planning the visuals...")
-    plan = build_plan(run)
+           footage: bool = True, reuse: bool = False) -> Path:
     out_dir = run / "video"
     public = out_dir / "public"
     public.mkdir(parents=True, exist_ok=True)
-    plan["broll"] = []
-    if footage and broll.available():
-        broll.add_broll(plan, public)
-    elif footage:
-        _say("  No PIXABAY_API_KEY in .env, so no stock footage this time (free key at pixabay.com/api/docs).")
+    if reuse and (out_dir / "scenes.json").exists():
+        # Same charts, clips and timing as last time; only the look and the channel settings are refreshed.
+        _say("Reusing the last plan (same charts and footage)...")
+        plan = json.loads((out_dir / "scenes.json").read_text(encoding="utf-8"))
+        brand = config.channel().get("brand") or {}
+        plan.update({"channel": config.channel().get("name", ""), "style": brand.get("style", "evidence"),
+                     "intro": float(brand.get("intro_seconds", 3)), "sfx": float(brand.get("sfx_volume", 0.35))})
+    else:
+        _say("Planning the visuals...")
+        plan = build_plan(run)
+        plan["broll"] = []
+        if footage and broll.available():
+            broll.add_broll(plan, public)
+        elif footage:
+            _say("  No PIXABAY_API_KEY in .env, so no stock footage this time (free key at pixabay.com/api/docs).")
     shutil.copyfile(run / "narration" / "narration.mp3", public / "narration.mp3")
     # The channel's sound effects ride along with every render.
     shutil.copytree(VIDEO_PROJECT / "public" / "sfx", public / "sfx", dirs_exist_ok=True)
