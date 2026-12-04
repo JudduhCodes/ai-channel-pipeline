@@ -65,3 +65,19 @@ brand:
   intro_seconds: 3    # title card before the narration starts (0 to start cold)
   sfx_volume: 0.35    # soft sound effects on animations (0 = off, 1 = loudest)
   outro_seconds: 20   # "Case closed" end screen with empty spaces for YouTube's end screen boxes (0 = none)
+
+# Quiet background music under the narration (Dec 4 2026). Tracks live with the channel, not in the code.
+# A video uses the tracks in turn, starting at a different one each time. Add or remove lines to change the set.
+# Tracks that need credit carry it here; it goes into the description automatically. Remove all tracks to turn music off.
+music:
+  folder: "../Exhibit Next/Music"   # relative to the ai-channel-pipeline folder
+  level_db: -20     # how far under the video's own sound the music sits (more negative = quieter)
+  duck_db: 8        # how much further it dips while Dean is talking
+  tracks:
+    - file: "The Grey Room _ Density & Time - Singularity.mp3"
+      credit: ""    # YouTube Audio Library
+    - file: "Discovery - Scott Buckley.mp3"
+      credit: "'Discovery' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au"
+    - file: "Convergence - Scott Buckley.mp3"
+      credit: "'Convergence' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au"
+

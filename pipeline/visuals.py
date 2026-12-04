@@ -18,7 +18,7 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel
 
-from . import broll, checks, config, llm
+from . import broll, checks, config, llm, music
 from .llm import _say
 from .voice import parse_script
 
@@ -467,6 +467,13 @@ def render(run: Path, draft: bool = False, plan_only: bool = False, browser: str
         cmd += [f"--browser-executable={browser}"]
     _say("Rendering the video. A full render can take 10 to 30 minutes on a laptop.")
     subprocess.run(cmd, cwd=VIDEO_PROJECT, check=True)
+    total = plan["duration"] + plan.get("intro", 0) + plan.get("outro", 0)
+    tracks = music.pick(run, total)
+    if tracks:
+        names = list(dict.fromkeys(t["file"].rsplit(".", 1)[0] for t in tracks))
+        _say("Adding the background music: " + ", ".join(names))
+        if music.mix(video, tracks, plan.get("intro", 0), plan.get("outro", 0)):
+            music.save_credits(run, tracks)
     _loudness(video)
     return video
 

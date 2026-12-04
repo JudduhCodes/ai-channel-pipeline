@@ -93,12 +93,15 @@ def sources(script: str) -> list[str]:
     return [l.strip()[2:] for l in part[1].splitlines() if l.strip().startswith("- ")] if len(part) > 1 else []
 
 
-def description(pack: Pack, chap: str, srcs: list[str]) -> tuple[str, str]:
-    """The description, and a pinned comment holding any sources that didn't fit."""
+def description(pack: Pack, chap: str, srcs: list[str], music: list[str] | None = None) -> tuple[str, str]:
+    """The description, and a pinned comment holding any sources that didn't fit.
+    Music credits always stay in the description itself: the licence requires it there."""
     head = f"{pack.hook}\n\n{pack.summary}\n\nCHAPTERS\n{chap}\n"
     if pack.test_note.strip():
         head += f"\nABOUT THE TEST\n{pack.test_note.strip()}\n"
     tail = f"\n\n{DISCLOSURE}\n\n{' '.join(pack.hashtags[:3])}"
+    if music:
+        tail = "\n\nMUSIC\n" + "\n".join(music) + tail
     listed, rest = [], list(srcs)
     note = "\n(More sources in the pinned comment.)"
     while rest:
@@ -157,7 +160,9 @@ def package(run: Path, browser: str = "", thumbs: bool = True) -> Path:
     pack = llm.extract(Pack, config.prompt("package"), user, effort="medium")
 
     chap = chapters(scenes)
-    body, pinned = description(pack, chap, sources(script))
+    music_file = run / "video" / "music.json"
+    music = [m["credit"] for m in json.loads(music_file.read_text(encoding="utf-8")) if m.get("credit")] if music_file.exists() else []
+    body, pinned = description(pack, chap, sources(script), list(dict.fromkeys(music)))
     (out / "titles.txt").write_text("\n".join(pack.titles) + "\n", encoding="utf-8")
     (out / "description.txt").write_text(body, encoding="utf-8")
     if pinned:
