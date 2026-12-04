@@ -277,6 +277,53 @@ export const IntroCard: React.FC<{ title: string; frames: number }> = ({ title, 
   );
 };
 
+// The last seconds of every video: "Case closed" and empty frames where YouTube's end screen
+// (two videos and the subscribe button) sits, so the boxes never cover anything.
+// Layout in 1920x1080: video slots 720x405 at (180,330) and (1020,330); subscribe circle 200px centred at (960,880).
+export const OutroCard: React.FC<{ frames: number }> = ({ frames }) => {
+  const t = useTheme();
+  const frame = useCurrentFrame();
+  const enter = useEnter(6);
+  const left = useEnter(18);
+  const right = useEnter(26);
+  const sub = useEnter(36);
+  const out = interpolate(frame, [frames - 20, frames], [1, 0], clamp);
+  const label = "Case closed";
+  const typed = Math.floor(interpolate(frame, [6, 6 + label.length * 1.5], [0, label.length], clamp));
+  const slot = (x: number, p: number, tag: string) => (
+    <div style={{ position: "absolute", left: x, top: 330, width: 720, height: 405, opacity: p,
+      transform: `translateY(${(1 - p) * 24}px)` }}>
+      <div style={{ position: "absolute", left: 0, top: -46, ...monoLabel(t, 20, t.muted) }}>{tag}</div>
+      <div style={{ position: "absolute", inset: 0, borderRadius: 6, background: "rgba(21,23,26,0.6)",
+        border: "1px solid rgba(255,255,255,0.08)" }} />
+      <Brackets size={40} color="rgba(108,196,240,0.55)" p={p} />
+    </div>
+  );
+  if (t.id !== "evidence") {
+    return <AbsoluteFill style={{ opacity: enter * out }}>{slot(180, left, "Watch next")}{slot(1020, right, "Also on file")}</AbsoluteFill>;
+  }
+  return (
+    <AbsoluteFill style={{ opacity: out }}>
+      <Sfx name="chapter" volume={0.25} />
+      <TypingSfx from={6} to={6 + label.length * 1.5} volume={0.4} />
+      <Sfx name="whoosh" at={18} volume={0.3} />
+      <Sfx name="whoosh" at={26} volume={0.3} />
+      <div style={{ position: "absolute", left: 0, right: 0, top: 150, textAlign: "center" }}>
+        <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 16, ...monoLabel(t, 30, t.accent) }}>
+          <div style={{ width: 12, height: 12, borderRadius: 6, background: t.accent, boxShadow: `0 0 12px ${t.accent}` }} />
+          {label.slice(0, typed)}
+        </div>
+        <div style={{ height: 1, background: "rgba(255,255,255,0.25)", margin: "26px auto 0", width: 520 * enter }} />
+      </div>
+      {slot(180, left, "Next exhibit")}
+      {slot(1020, right, "Also on file")}
+      <div style={{ position: "absolute", left: 860, top: 780, width: 200, height: 200, borderRadius: 100, opacity: sub,
+        border: "2px solid rgba(108,196,240,0.55)", background: "rgba(21,23,26,0.6)", transform: `scale(${0.9 + 0.1 * sub})` }} />
+      <div style={{ position: "absolute", left: 1090, top: 862, opacity: sub, ...monoLabel(t, 22, t.muted) }}>Subscribe for the next case</div>
+    </AbsoluteFill>
+  );
+};
+
 export const ChapterCard: React.FC<{ number: number; title: string; frames: number }> = ({ number, title, frames }) => {
   const t = useTheme();
   const op = useInOut(frames);

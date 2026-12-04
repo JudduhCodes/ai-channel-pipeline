@@ -21,7 +21,7 @@ export const Root: React.FC = () => (
     durationInFrames={FPS * 10}
     defaultProps={sample as unknown as Record<string, unknown>}
     calculateMetadata={({ props }) => ({
-      durationInFrames: Math.max(1, Math.ceil((((props as unknown as Scenes).duration || 10) + ((props as unknown as Scenes).intro ?? 0)) * FPS)),
+      durationInFrames: Math.max(1, Math.ceil((((props as unknown as Scenes).duration || 10) + ((props as unknown as Scenes).intro ?? 0) + ((props as unknown as Scenes).outro ?? 0)) * FPS)),
     })}
   />
 

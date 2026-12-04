@@ -372,6 +372,7 @@ def build_plan(run: Path) -> dict:
         "audio": "narration.mp3",
         "intro": float((config.channel().get("brand") or {}).get("intro_seconds", 3)),
         "sfx": float((config.channel().get("brand") or {}).get("sfx_volume", 0.35)),
+        "outro": float((config.channel().get("brand") or {}).get("outro_seconds", 20)),
         "duration": round(end_of_video + 0.8, 3),
         "captions": captions,
         "chapters": chapter_marks,

@@ -48,7 +48,10 @@ people's words come up as transcripts on paper, and chapters are exhibits.
 6. **Easy on the eyes.** Keep it dark. Paper is dimmed, never white. Nothing bright fills the screen.
 7. **Every video opens on the title card** (`IntroCard`): "Case file opened" types out, the title comes up in
    brackets, then it fades into the narration. Length is `brand: intro_seconds` (3) in `config/channel.yaml`.
-8. Captions: the sentence being read, with unsaid words dimmed. They sit big on the left when the
+8. **Every video ends on the outro** (`OutroCard`): "Case closed" types out, then two empty 16:9 frames
+   (720x405 at x 180 and 1020, y 330) and a 200px circle (centre 960,880) where YouTube's end screen videos and
+   subscribe button go. Length is `brand: outro_seconds` (20, YouTube's maximum end screen length).
+9. Captions: the sentence being read, with unsaid words dimmed. They sit big on the left when the
    screen is empty, and small at the bottom under a window.
 
 This look deliberately uses a near-black background, mono labels and capital-letter labels. Generic design

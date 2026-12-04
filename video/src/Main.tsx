@@ -1,6 +1,6 @@
 import React from "react";
 import { AbsoluteFill, Audio, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
-import { ArticleCard, Background, Dither, CaptionText, IntroCard, SfxProvider, DemoReplay, Hud, ChapterCard, ChartCard, DemoCard, Footage, QuoteCard } from "./components";
+import { ArticleCard, OutroCard, Background, Dither, CaptionText, IntroCard, SfxProvider, DemoReplay, Hud, ChapterCard, ChartCard, DemoCard, Footage, QuoteCard } from "./components";
 import { ThemeProvider, themes } from "./theme";
 import type { Scenes } from "./types";
 
@@ -77,26 +77,38 @@ const Video: React.FC<Scenes> = (props) => {
 export const Main: React.FC<Scenes> = (props) => {
   const { fps } = useVideoConfig();
   const intro = Math.round((props.intro ?? 0) * fps);
-  if (!intro) {
-    return (
-      <ThemeProvider id={props.style}>
-        <SfxProvider value={props.sfx ?? 0}>
-          <Video {...props} />
-        </SfxProvider>
-      </ThemeProvider>
-    );
-  }
+  const outro = Math.round((props.outro ?? 0) * fps);
+  const body = Math.round(props.duration * fps);
   return (
     <ThemeProvider id={props.style}>
       <SfxProvider value={props.sfx ?? 0}>
-      <Sequence durationInFrames={intro} layout="none">
-        <IntroScreen {...props} frames={intro} />
-      </Sequence>
-      <Sequence from={intro} layout="none">
+      {intro ? (
+        <Sequence durationInFrames={intro} layout="none">
+          <IntroScreen {...props} frames={intro} />
+        </Sequence>
+      ) : null}
+      <Sequence from={intro} durationInFrames={body} layout="none">
         <Video {...props} />
       </Sequence>
+      {outro ? (
+        <Sequence from={intro + body} durationInFrames={outro} layout="none">
+          <OutroScreen {...props} frames={outro} />
+        </Sequence>
+      ) : null}
       </SfxProvider>
     </ThemeProvider>
+  );
+};
+
+const OutroScreen: React.FC<Scenes & { frames: number }> = ({ channel, style, frames }) => {
+  const theme = themes[style ?? ""] ?? themes.evidence;
+  return (
+    <AbsoluteFill style={{ backgroundColor: theme.base }}>
+      <Background />
+      <Hud channel={channel} />
+      <OutroCard frames={frames} />
+      <Dither />
+    </AbsoluteFill>
   );
 };
 

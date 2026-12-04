@@ -46,6 +46,7 @@ export type Scenes = {
   audio: string; // file name inside the public folder
   duration: number; // seconds
   intro?: number; // seconds of title card before the narration starts
+  outro?: number; // seconds of end screen after the narration (room for YouTube's end screen)
   sfx?: number; // sound effect level, 0 (off) to 1
   captions: Caption[];
   chapters: Chapter[];
