@@ -98,74 +98,79 @@ const Big: React.FC<{ children: React.ReactNode; size?: number; style?: React.CS
     letterSpacing: 1, textShadow: "0 6px 30px rgba(0,0,0,0.8)", ...style }}>{children}</div>
 );
 
-export type ThumbProps = { variant: "number" | "list" | "ladder" };
+// Each thumbnail takes its words from props, so the pipeline can make one for every video.
+// `lines` is the big headline (2 or 3 lines); the last line is cyan.
+export type ThumbProps = {
+  variant: "number" | "list" | "ladder";
+  lines?: string[];
+  value?: string; // number: the big red figure, e.g. "−19%"
+  label?: string; // number: the line under it
+  tag?: string; // the window's title bar
+  items?: { text: string; gone: boolean }[]; // list: tasks, crossed out when gone
+  rungs?: string[]; // ladder: top to bottom; the bottom rung is the red one
+};
 
-export const Thumbnail: React.FC<ThumbProps> = ({ variant }) => {
-  if (variant === "number") {
-    return (
-      <Frame>
-        <div style={{ position: "absolute", left: 70, top: 225 }}>
-          <Big size={140}>Your job</Big>
-          <Big size={140} style={{ color: t.accent2 }}>Is next?</Big>
-        </div>
-        <Win tag="stanford · aug 2026" style={{ position: "absolute", right: 60, top: 200, width: 560, transform: "rotate(2deg)" }}>
-          <div style={{ padding: "26px 34px 30px", textAlign: "center" }}>
-            <div style={{ fontFamily: t.display, fontWeight: 700, fontSize: 230, lineHeight: 0.95, color: t.accent,
-              textShadow: `0 0 50px ${t.accent}77` }}>−19%</div>
-            <div style={{ ...monoLabel(t, 20, "rgba(232,229,222,0.7)"), marginTop: 10 }}>young workers, ai-exposed jobs</div>
-          </div>
-        </Win>
-      </Frame>
-    );
-  }
-  if (variant === "list") {
-    const tasks: [string, boolean][] = [["Draft the report", true], ["Check the invoices", true], ["Fix the spreadsheet", true],
-      ["Calm the angry client", false], ["Decide who to hire", false]];
-    return (
-      <Frame>
-        <AbsoluteFill style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: "0 60px 0 70px" }}>
-        <div>
-          <Big size={148}>AI takes</Big>
-          <Big size={148}>these</Big>
-          <Big size={148} style={{ color: t.accent2 }}>first</Big>
-        </div>
-        <Win tag="your_job.todo" style={{ width: 560, transform: "rotate(1.5deg)" }}>
-          <div style={{ padding: "18px 30px 24px", display: "flex", flexDirection: "column", gap: 14 }}>
-            {tasks.map(([label, gone], i) => (
-              <div key={i} style={{ display: "flex", alignItems: "center", gap: 18, fontFamily: t.body, fontWeight: 600, fontSize: 34,
-                color: gone ? "rgba(232,229,222,0.45)" : t.text }}>
-                <div style={{ width: 30, height: 30, borderRadius: 4, border: `2px solid ${gone ? t.accent : "rgba(232,229,222,0.5)"}`,
-                  display: "flex", alignItems: "center", justifyContent: "center", color: t.accent, fontSize: 24, fontFamily: t.mono }}>{gone ? "✕" : ""}</div>
-                <span style={{ textDecoration: gone ? `line-through ${t.accent} 4px` : "none" }}>{label}</span>
-              </div>
-            ))}
-          </div>
-        </Win>
-        </AbsoluteFill>
-      </Frame>
-    );
-  }
-  // ladder: rungs from easy (bottom, being taken) to judgment (top, holding)
-  const rungs = ["Judgment calls", "Messy, vague work", "Long projects", "Clear, checkable tasks"];
-  return (
+const Headline: React.FC<{ lines: string[]; size: number }> = ({ lines, size }) => (
+  <div>
+    {lines.map((l, i) => <Big key={i} size={size} style={i === lines.length - 1 ? { color: t.accent2 } : undefined}>{l}</Big>)}
+  </div>
+);
+
+// Long headlines get smaller type so they still fit beside the picture.
+const headSize = (lines: string[], max: number) => Math.min(max, Math.floor(560 / (Math.max(...lines.map((l) => l.length), 1) * 0.4)));
+
+export const Thumbnail: React.FC<ThumbProps> = ({ variant, lines, value, label, tag, items, rungs }) => {
+  const row = (head: React.ReactNode, pic: React.ReactNode) => (
     <Frame>
-      <div style={{ position: "absolute", left: 70, top: 220 }}>
-        <Big size={132}>Which rung</Big>
-        <Big size={132} style={{ color: t.accent2 }}>goes first?</Big>
-      </div>
-      <div style={{ position: "absolute", right: 110, top: 70, width: 400, height: 580 }}>
-        <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 10, background: "rgba(232,229,222,0.75)" }} />
-        <div style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: 10, background: "rgba(232,229,222,0.75)" }} />
-        {rungs.map((r, i) => {
-          const last = i === rungs.length - 1;
-          return (
-            <div key={i} style={{ position: "absolute", left: 10, right: 10, top: 60 + i * 135, height: 64, display: "flex", alignItems: "center",
-              justifyContent: "center", background: last ? `${t.accent}33` : "rgba(108,196,240,0.10)",
-              border: last ? `3px dashed ${t.accent}` : "3px solid rgba(232,229,222,0.75)",
-              ...monoLabel(t, 19, last ? t.accent : "rgba(232,229,222,0.85)"), fontWeight: 700, letterSpacing: 2 }}>{r}</div>
-          );
-        })}
-      </div>
+      <AbsoluteFill style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: "0 60px 0 70px", gap: 40 }}>
+        {head}{pic}
+      </AbsoluteFill>
     </Frame>
   );
+  if (variant === "number") {
+    const l = lines ?? ["Your job", "is next?"];
+    return row(<Headline lines={l} size={headSize(l, 140)} />,
+      <Win tag={tag ?? "stanford · aug 2026"} style={{ width: 560, flexShrink: 0, transform: "rotate(2deg)" }}>
+        <div style={{ padding: "26px 30px 30px", textAlign: "center" }}>
+          <div style={{ fontFamily: t.display, fontWeight: 700, fontSize: (value ?? "−19%").length > 5 ? 170 : 230, lineHeight: 0.95, color: t.accent,
+            textShadow: `0 0 50px ${t.accent}77`, whiteSpace: "nowrap" }}>{value ?? "−19%"}</div>
+          <div style={{ ...monoLabel(t, 20, "rgba(232,229,222,0.7)"), marginTop: 10 }}>{label ?? "young workers, ai-exposed jobs"}</div>
+        </div>
+      </Win>);
+  }
+  if (variant === "list") {
+    const l = lines ?? ["AI takes", "these", "first"];
+    const list = items ?? [{ text: "Draft the report", gone: true }, { text: "Check the invoices", gone: true }, { text: "Fix the spreadsheet", gone: true },
+      { text: "Calm the angry client", gone: false }, { text: "Decide who to hire", gone: false }];
+    return row(<Headline lines={l} size={headSize(l, 148)} />,
+      <Win tag={tag ?? "your_job.todo"} style={{ width: 560, flexShrink: 0, transform: "rotate(1.5deg)" }}>
+        <div style={{ padding: "18px 30px 24px", display: "flex", flexDirection: "column", gap: 14 }}>
+          {list.slice(0, 6).map(({ text, gone }, i) => (
+            <div key={i} style={{ display: "flex", alignItems: "center", gap: 18, fontFamily: t.body, fontWeight: 600, fontSize: 34,
+              color: gone ? "rgba(232,229,222,0.45)" : t.text, whiteSpace: "nowrap" }}>
+              <div style={{ width: 30, height: 30, flexShrink: 0, borderRadius: 4, border: `2px solid ${gone ? t.accent : "rgba(232,229,222,0.5)"}`,
+                display: "flex", alignItems: "center", justifyContent: "center", color: t.accent, fontSize: 24, fontFamily: t.mono }}>{gone ? "✕" : ""}</div>
+              <span style={{ textDecoration: gone ? `line-through ${t.accent} 4px` : "none", overflow: "hidden", textOverflow: "ellipsis" }}>{text}</span>
+            </div>
+          ))}
+        </div>
+      </Win>);
+  }
+  const l = lines ?? ["Which rung", "goes first?"];
+  const r = rungs ?? ["Judgment calls", "Messy, vague work", "Long projects", "Clear, checkable tasks"];
+  const gap = 520 / r.length;
+  return row(<Headline lines={l} size={headSize(l, 132)} />,
+    <div style={{ position: "relative", width: 400, height: 580, flexShrink: 0, marginRight: 50 }}>
+      <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 10, background: "rgba(232,229,222,0.75)" }} />
+      <div style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: 10, background: "rgba(232,229,222,0.75)" }} />
+      {r.map((text, i) => {
+        const last = i === r.length - 1;
+        return (
+          <div key={i} style={{ position: "absolute", left: 10, right: 10, top: 40 + i * gap + (gap - 64) / 2, height: 64, display: "flex", alignItems: "center",
+            justifyContent: "center", textAlign: "center", background: last ? `${t.accent}33` : "rgba(108,196,240,0.10)",
+            border: last ? `3px dashed ${t.accent}` : "3px solid rgba(232,229,222,0.75)",
+            ...monoLabel(t, 19, last ? t.accent : "rgba(232,229,222,0.85)"), fontWeight: 700, letterSpacing: 2 }}>{text}</div>
+        );
+      })}
+    </div>);
 };

@@ -112,3 +112,14 @@ Graphics use [Remotion](https://www.remotion.dev), free for individuals and comp
 ## Cost
 
 Roughly a few dollars per video for steps 1 to 3 at current Claude prices (Opus 5.5: $4 per million input tokens, $20 per million output tokens), plus web search fees. This is an estimate; check your usage in the Anthropic console after the first run.
+
+## Step 6: the upload kit
+
+```
+python -m pipeline package runs\<folder>
+```
+
+After the visuals step. Writes `runs\<folder>\upload\`: three title options (`titles.txt`), the description with chapters,
+how any test was run, sources and the AI-voice note (`description.txt`, plus `pinned-comment.txt` if the sources don't fit
+in 5,000 characters), `tags.txt`, exact captions (`captions-en.srt`) and three thumbnails to upload together under
+YouTube's Test & compare. A number thumbnail is dropped if its number isn't in research.md. Costs a few cents.

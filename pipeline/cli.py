@@ -8,6 +8,7 @@
     python -m pipeline voice runs/<folder>     # step 4: narrate the script
     python -m pipeline demo runs/<folder>      # step 4b: run the script's on-screen tests for real
     python -m pipeline visuals runs/<folder>   # step 5: graphics and the finished video
+    python -m pipeline package runs/<folder>   # step 6: title, description, captions, thumbnails
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from . import demo, llm, steps, visuals, voice
+from . import demo, llm, package, steps, visuals, voice
 
 
 def main() -> None:
@@ -67,6 +68,11 @@ def main() -> None:
     vis.add_argument("--no-footage", action="store_true", help="Skip stock footage")
     vis.add_argument("--browser", default="", help=argparse.SUPPRESS)
 
+    pk = sub.add_parser("package", help="Step 6: everything the upload needs (title, description, captions, thumbnails)")
+    pk.add_argument("run", type=Path, help="The run folder, after the visuals step")
+    pk.add_argument("--no-thumbs", action="store_true", help="Skip drawing the thumbnails")
+    pk.add_argument("--browser", default="", help=argparse.SUPPRESS)
+
     a = p.parse_args()
     if a.cmd in ("voice", "voices", "voice-test"):
         if a.cmd == "voices":
@@ -91,6 +97,9 @@ def main() -> None:
     elif a.cmd == "visuals":
         out = visuals.render(a.run, a.draft, a.plan, a.browser, footage=not a.no_footage)
         print(f"Done: {out}")
+    elif a.cmd == "package":
+        out = package.package(a.run, a.browser, thumbs=not a.no_thumbs)
+        print(f"Upload kit written to {out}. Read the description and pick a title before uploading.")
     elif a.cmd == "demo":
         for path in demo.run_demos(a.run, a.replan, a.yes, a.ask):
             print(f"Results saved to {path} (readable copy: {path.with_suffix('.md')}).")

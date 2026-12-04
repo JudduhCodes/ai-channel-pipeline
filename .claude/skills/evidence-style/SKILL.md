@@ -93,7 +93,10 @@ The footer always says it's a replay of one try per task, not a benchmark. Keep 
 For Remotion technique (timing, sequences, transitions, fonts, rendering), use the
 `remotion-best-practices` skill in this folder.
 
-## Thumbnails (not built yet)
+## Thumbnails
+
+Built: `Thumbnail` in `video/src/Brand.tsx` (variants number, list, ladder; words come from props, filled by
+`python -m pipeline package`). Channel art (`ChannelIcon`, `ChannelBanner`) lives there too.
 
 Same palette and fonts: one huge Barlow Condensed line, one cyan or red element, a window or a paper
 scrap as the visual, the grid behind. Readable at phone size; no more than 4 words.
