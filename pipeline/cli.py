@@ -14,9 +14,10 @@
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 
-from . import demo, llm, package, steps, visuals, voice
+from . import demo, llm, music, package, steps, visuals, voice
 
 
 def main() -> None:
@@ -70,6 +71,9 @@ def main() -> None:
     vis.add_argument("--yes", action="store_true", help="Render even if the automatic checks find something")
     vis.add_argument("--browser", default="", help=argparse.SUPPRESS)
 
+    mu = sub.add_parser("music", help="Add background music to a video that's already rendered (no re-render)")
+    mu.add_argument("run", type=Path, help="The run folder, after the visuals step")
+
     pk = sub.add_parser("package", help="Step 6: everything the upload needs (title, description, captions, thumbnails)")
     pk.add_argument("run", type=Path, help="The run folder, after the visuals step")
     pk.add_argument("--no-thumbs", action="store_true", help="Skip drawing the thumbnails")
@@ -99,6 +103,12 @@ def main() -> None:
     elif a.cmd == "visuals":
         out = visuals.render(a.run, a.draft, a.plan, a.browser, footage=not a.no_footage, reuse=a.reuse, yes=a.yes)
         print(f"Done: {out}")
+    elif a.cmd == "music":
+        out = music.add_to_finished(a.run)
+        creds = music.credits(json.loads((a.run / "video" / "music.json").read_text(encoding="utf-8")))
+        print(f"Done: {out}")
+        if creds:
+            print("\nAdd these lines to the description (the music licence requires it):\nMUSIC\n" + "\n".join(creds))
     elif a.cmd == "package":
         out = package.package(a.run, a.browser, thumbs=not a.no_thumbs)
         print(f"Upload kit written to {out}. Read the description and pick a title before uploading.")

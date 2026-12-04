@@ -142,3 +142,30 @@ def _measure(ffmpeg: str, video: Path) -> float:
 def save_credits(run: Path, order: list[dict]) -> None:
     (run / "video" / "music.json").write_text(json.dumps(
         [{"file": t["file"], "credit": t.get("credit", "")} for t in order], indent=2), encoding="utf-8")
+
+
+def add_to_finished(run: Path) -> Path:
+    """Put music under a video that's already rendered, without rendering it again (about a minute).
+    The original is kept as <name>-no-music.mp4, so running this twice never stacks two music beds."""
+    import shutil as _sh
+    from . import visuals
+    out_dir = run / "video"
+    plan = json.loads((out_dir / "scenes.json").read_text(encoding="utf-8"))
+    videos = [p for p in out_dir.glob("*.mp4") if not p.stem.endswith(("-draft", "-no-music", ".music", ".loud"))]
+    if not videos:
+        raise SystemExit(f"No finished video in {out_dir}. Render it first: python -m pipeline visuals {run}")
+    video = max(videos, key=lambda p: p.stat().st_mtime)
+    clean = video.with_name(video.stem + "-no-music.mp4")
+    if not clean.exists():
+        _sh.copyfile(video, clean)
+    _sh.copyfile(clean, video)
+    total = plan["duration"] + plan.get("intro", 0) + plan.get("outro", 0)
+    tracks = pick(run, total)
+    if not tracks:
+        raise SystemExit("No music tracks found. Check the music: section in config/channel.yaml and the Music folder.")
+    _say("Adding the background music: " + ", ".join(dict.fromkeys(t["file"].rsplit(".", 1)[0] for t in tracks)))
+    if not mix(video, tracks, plan.get("intro", 0), plan.get("outro", 0)):
+        raise SystemExit("The music couldn't be added; the video is unchanged.")
+    save_credits(run, tracks)
+    visuals._loudness(video)
+    return video
