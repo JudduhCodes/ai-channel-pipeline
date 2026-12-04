@@ -92,7 +92,14 @@ One-time setup: install Node.js (`winget install OpenJS.NodeJS.LTS`), then open 
 ```bash
 python -m pipeline visuals runs/<folder> --draft   # quick half-size render to check timing (a few minutes)
 python -m pipeline visuals runs/<folder>           # full 1080p video -> runs/<folder>/video/
+python -m pipeline visuals runs/<folder> --reuse   # re-make it with the same charts and footage (no new costs)
 ```
+
+Before rendering, the plan is checked automatically. Anything a viewer would notice is listed with its
+time in the video and saved to `video/checks.txt`: captions that flash by, captions of one or two words,
+quote cards that leave before the narrator finishes reading them, graphics cut short or overlapping,
+bar charts too crowded to read, and stretches over 20 seconds with nothing but captions. A full render
+stops to ask before going ahead if anything is listed (add `--yes` to skip the question).
 
 Sound effects play under every animation (set `sfx_volume` under `brand:` in `config/channel.yaml`; 0 turns them off), and the finished video's sound is evened out to YouTube's loudness. News clippings come from `[ARTICLE: Outlet | Headline | Date | phrase]` lines in the script; the headline must appear word for word in research.md.
 

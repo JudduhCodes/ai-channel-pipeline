@@ -67,6 +67,7 @@ def main() -> None:
     vis.add_argument("--plan", action="store_true", help="Only write video/scenes.json, don't render")
     vis.add_argument("--no-footage", action="store_true", help="Skip stock footage")
     vis.add_argument("--reuse", action="store_true", help="Re-render with the same charts and footage as last time")
+    vis.add_argument("--yes", action="store_true", help="Render even if the automatic checks find something")
     vis.add_argument("--browser", default="", help=argparse.SUPPRESS)
 
     pk = sub.add_parser("package", help="Step 6: everything the upload needs (title, description, captions, thumbnails)")
@@ -96,7 +97,7 @@ def main() -> None:
         run = steps.research(a.title, a.lane, a.claim, a.notes)
         print(f"Research pack written to {run}/research.md. Check the key facts before scripting.")
     elif a.cmd == "visuals":
-        out = visuals.render(a.run, a.draft, a.plan, a.browser, footage=not a.no_footage, reuse=a.reuse)
+        out = visuals.render(a.run, a.draft, a.plan, a.browser, footage=not a.no_footage, reuse=a.reuse, yes=a.yes)
         print(f"Done: {out}")
     elif a.cmd == "package":
         out = package.package(a.run, a.browser, thumbs=not a.no_thumbs)

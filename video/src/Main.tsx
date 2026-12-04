@@ -15,7 +15,7 @@ const Video: React.FC<Scenes> = (props) => {
 
   const overlayNow = props.overlays.some((o) => t >= o.start && t < o.end);
   const footageNow = (props.broll ?? []).some((b) => t >= b.start && t < b.end);
-  const chapterNow = props.chapters.some((c) => c.number > 0 && t >= c.start && t < c.start + CHAPTER_CARD_SECONDS);
+  const chapterNow = props.chapters.some((c) => c.number > 0 && t >= c.start && t < c.start + (c.card ?? CHAPTER_CARD_SECONDS));
   const caption = props.captions.find((c) => t >= c.start && t < c.end);
   const compact = overlayNow || (footageNow && (theme.footage === "photo" || theme.footage === "window"));
   const chapter = [...props.chapters].reverse().find((c) => t >= c.start);
@@ -58,8 +58,8 @@ const Video: React.FC<Scenes> = (props) => {
       {props.chapters
         .filter((c) => c.number > 0)
         .map((c) => (
-          <Sequence key={`ch${c.number}`} from={f(c.start)} durationInFrames={f(CHAPTER_CARD_SECONDS)} layout="none">
-            <ChapterCard number={c.number} title={c.title} frames={f(CHAPTER_CARD_SECONDS)} />
+          <Sequence key={`ch${c.number}`} from={f(c.start)} durationInFrames={f(c.card ?? CHAPTER_CARD_SECONDS)} layout="none">
+            <ChapterCard number={c.number} title={c.title} frames={f(c.card ?? CHAPTER_CARD_SECONDS)} />
           </Sequence>
         ))}
       <Dither />

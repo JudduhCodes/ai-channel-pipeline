@@ -126,10 +126,28 @@ def _search_pexels(query: str, need: float, used: set[int]) -> dict | None:
     return None
 
 
+def keep_old(plan: dict, old_clips: list[dict], public: Path) -> None:
+    """Re-use footage from an earlier plan, trimmed so it never sits under a graphic or chapter card."""
+    busy = [(o["start"], o["end"]) for o in plan["overlays"]]
+    busy += [(c["start"], c["start"] + c.get("card", 2.5)) for c in plan["chapters"] if c["number"] > 0]
+    clips = []
+    for b in old_clips:
+        if not (public / b["src"]).exists():
+            continue
+        pieces = [(b["start"], b["end"])]
+        for a, z in busy:
+            pieces = [p for s, e in pieces for p in ((s, min(e, a)), (max(s, z), e)) if p[1] - p[0] > 0.01]
+        if pieces:
+            s, e = max(pieces, key=lambda p: p[1] - p[0])
+            if e - s >= 2.5:
+                clips.append({**b, "start": round(s, 3), "end": round(e, 3)})
+    plan["broll"] = clips
+
+
 def add_broll(plan: dict, public: Path) -> None:
     """Fill quiet stretches of the plan with footage. Downloads into public/broll/."""
     busy = [(o["start"], o["end"]) for o in plan["overlays"]]
-    busy += [(c["start"], c["start"] + 2.5) for c in plan["chapters"] if c["number"] > 0]
+    busy += [(c["start"], c["start"] + c.get("card", 2.5)) for c in plan["chapters"] if c["number"] > 0]
     segs = segments(plan["captions"], busy)
     if not segs:
         return

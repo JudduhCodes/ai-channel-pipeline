@@ -120,8 +120,8 @@ def parse_script(script: str) -> list[dict]:
             chapters[-1]["markers"].append(
                 {"kind": mk.group(1).upper(), "body": mk.group(2).strip(), "word": words_before})
             continue
-        if s.startswith("#"):
-            continue
+        if s.startswith("#") or re.fullmatch(r"[-*_=\s]{3,}", s):
+            continue                                  # headings and --- dividers aren't spoken
         s = re.sub(r"\*\*|__|\*|`", "", s)          # markdown emphasis
         s = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", s)  # links -> their text
         chapters[-1]["lines"].append(s)

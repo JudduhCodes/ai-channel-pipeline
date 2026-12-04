@@ -18,7 +18,7 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel
 
-from . import broll, config, llm
+from . import broll, checks, config, llm
 from .llm import _say
 from .voice import parse_script
 
@@ -45,18 +45,87 @@ class Charts(BaseModel):
 
 # ---------- timing ----------
 
-def _sentences(words: list[list]) -> list[list[list]]:
-    """Group [word, time] pairs into on-screen captions: a sentence, or half of a long one."""
+MAX_WORDS = 16       # most words in one caption (two lines)
+MIN_CAPTION = 1.4    # seconds; shorter captions merge with a neighbour
+MIN_WORDS = 3        # fewer words than this merge with a neighbour
+
+
+def _ends_sentence(word: str, nxt: str | None) -> bool:
+    """A sentence ends here, unless the dot belongs to an initialism like A.I. or U.S. mid-sentence."""
+    if not re.search(r'[.!?]["”’)]*$', word):
+        return False
+    if re.fullmatch(r'["“(]?(?:[A-Za-z]\.){2,}["”’)]*', word):
+        return nxt is None or nxt[:1].isupper() or nxt[:1] in "\"“"
+    return True
+
+
+def _split(sentence: list[list]) -> list[list[list]]:
+    """Split a long sentence into even parts, preferring to break after a comma, never leaving one word alone."""
+    n = -(-len(sentence) // MAX_WORDS)
+    if n <= 1:
+        return [sentence]
+    parts, rest = [], sentence
+    for k in range(n, 1, -1):
+        target = round(len(rest) / k)
+        lo, hi = max(MIN_WORDS, target - 3), min(len(rest) - MIN_WORDS, target + 3)
+        cut = target
+        for c in sorted(range(lo, hi + 1), key=lambda c: abs(c - target)):
+            if re.search(r'[,;:—]$', rest[c - 1][0]):
+                cut = c
+                break
+        parts.append(rest[:cut])
+        rest = rest[cut:]
+    parts.append(rest)
+    return parts
+
+
+def _sentences(words: list[list], end: float | None = None) -> list[list[list]]:
+    """Group [word, time] pairs into on-screen captions: a sentence, or even parts of a long one.
+    Captions that would flash by (under MIN_CAPTION seconds or under MIN_WORDS words) join a neighbour."""
+    words = [w for w in words if re.search(r"[A-Za-z0-9]", w[0])]  # drop "---" and other non-words
     groups, current = [], []
-    for w in words:
+    for i, w in enumerate(words):
         current.append(w)
-        ends = re.search(r'[.!?]["”’)]*$', w[0])
-        if ends or len(current) >= 16:
-            groups.append(current)
+        nxt = words[i + 1][0] if i + 1 < len(words) else None
+        if _ends_sentence(w[0], nxt):
+            groups.extend(_split(current))
             current = []
     if current:
-        groups.append(current)
+        groups.extend(_split(current))
+
+    def length(i: int) -> float:
+        stop = groups[i + 1][0][1] if i + 1 < len(groups) else (end if end is not None else groups[i][-1][1] + 1.0)
+        return stop - groups[i][0][1]
+
+    i = 0
+    while i < len(groups):
+        g = groups[i]
+        if len(groups) > 1 and (len(g) < MIN_WORDS or length(i) < MIN_CAPTION):
+            nxt_ok = i + 1 < len(groups) and len(g) + len(groups[i + 1]) <= MAX_WORDS + 2
+            prev_ok = i > 0 and len(g) + len(groups[i - 1]) <= MAX_WORDS + 2
+            if nxt_ok and (not prev_ok or len(groups[i + 1]) <= len(groups[i - 1])):
+                groups[i:i + 2] = [g + groups[i + 1]]
+                continue
+            if prev_ok:
+                groups[i - 1:i + 1] = [groups[i - 1] + g]
+                i -= 1
+                continue
+        i += 1
     return groups
+
+
+def _card_length(start: float, groups: list[list[list]], chapter_end: float) -> float:
+    """The chapter card hides captions. Hold it until a caption ends, or drop it just as one begins,
+    so no caption is left on screen for only a moment after the card."""
+    card_end = start + CHAPTER_CARD
+    bounds = [g[0][1] for g in groups] + [chapter_end]
+    for a, b in zip(bounds, bounds[1:]):
+        if a < card_end < b:
+            if b - card_end < MIN_CAPTION + 0.4 and b - start <= CHAPTER_CARD + 1.8:
+                return round(b - start, 3)      # hold until this caption is done
+            if card_end - a < 1.0 and a - start >= 1.8:
+                return round(a - start, 3)      # end as the caption starts
+    return CHAPTER_CARD
 
 
 def _quote(body: str) -> dict:
@@ -88,6 +157,19 @@ def _article(body: str, research: str) -> dict | None:
         highlight = ""
     return {"outlet": outlet, "headline": headline, "date": date, "highlight": highlight,
             "source": f"{outlet}{', ' + date if date else ''}"}
+
+
+def _spoken_end(mk: dict, words: list[list], idx: int) -> float | None:
+    """When the narrator says the quote's last words (searching from where the quote card appears)."""
+    q = [_norm(w) for w in _quote(mk["body"])["text"].split() if _norm(w)]
+    if not q or not words:
+        return None
+    tail = q[-3:]
+    spoken = [_norm(w) for w, _ in words]
+    for i in range(idx, len(spoken) - len(tail) + 1):
+        if spoken[i:i + len(tail)] == tail:
+            return words[i + len(tail) - 1][1] + 0.6
+    return None
 
 
 def _norm(w: str) -> str:
@@ -152,6 +234,24 @@ def _demo_results(run: Path, n: int) -> dict | None:
     }
 
 
+def _cached_charts(run: Path, requests: list[str]) -> list[Chart] | None:
+    """Charts built for exactly these requests last time, so a re-render shows the same, already-checked charts."""
+    cache = run / "video" / "charts.json"
+    if cache.exists():
+        data = json.loads(cache.read_text(encoding="utf-8"))
+        if data.get("requests") == requests:
+            return [Chart(**c) for c in data["charts"]]
+        return None
+    # Older runs: take the charts from the last plan, if it used the same number of charts.
+    old = run / "video" / "scenes.json"
+    if old.exists():
+        prev = [o["chart"] for o in json.loads(old.read_text(encoding="utf-8"))["overlays"] if o["kind"] == "chart"]
+        if len(prev) == len(requests):
+            cache.write_text(json.dumps({"requests": requests, "charts": prev}, indent=2), encoding="utf-8")
+            return [Chart(**c) for c in prev]
+    return None
+
+
 def build_plan(run: Path) -> dict:
     script = (run / "script.md").read_text(encoding="utf-8")
     brief = json.loads((run / "brief.json").read_text(encoding="utf-8"))
@@ -171,13 +271,16 @@ def build_plan(run: Path) -> dict:
         chapter_end = t["start"] + t["seconds"]
         end_of_video = chapter_end
         title = re.sub(r"^Chapter\s+\d+\s*[:.-]\s*", "", c["title"], flags=re.I)
-        chapter_marks.append({"start": t["start"], "number": n, "title": title})
-        groups = _sentences(words)
+        mark = {"start": t["start"], "number": n, "title": title}
+        groups = _sentences(words, chapter_end)
         for i, g in enumerate(groups):
             start = g[0][1]
             end = groups[i + 1][0][1] if i + 1 < len(groups) else chapter_end
             captions.append({"start": round(start, 3), "end": round(end, 3), "text": " ".join(w for w, _ in g),
                              "words": [{"start": round(s, 3), "text": w} for w, s in g]})
+        if n > 0:
+            mark["card"] = _card_length(t["start"], groups, chapter_end)
+        chapter_marks.append(mark)
         starts = [0]
         for g in groups[:-1]:
             starts.append(starts[-1] + len(g))
@@ -185,8 +288,11 @@ def build_plan(run: Path) -> dict:
             idx = _anchor(mk, words, starts)
             at = words[idx][1] if words else t["start"]
             if n > 0:
-                at = max(at, t["start"] + CHAPTER_CARD)
-            markers.append({**mk, "at": at, "chapter_end": chapter_end})
+                at = max(at, t["start"] + mark.get("card", CHAPTER_CARD))
+            entry = {**mk, "at": at, "chapter_end": chapter_end}
+            if mk["kind"] in ("QUOTE", "CLIP"):
+                entry["spoken_end"] = _spoken_end(mk, words, idx)
+            markers.append(entry)
     markers.sort(key=lambda m: m["at"])
 
     # Chart data comes from the research pack, never from the model's memory.
@@ -197,7 +303,14 @@ def build_plan(run: Path) -> dict:
         research = (run / "research.md").read_text(encoding="utf-8")
         system = config.prompt("charts").replace("{research}", research)
         request = "\n".join(f"{i + 1}. {r}" for i, r in enumerate(chart_requests))
-        charts = llm.extract(Charts, system, f"Chart requests:\n{request}").charts
+        charts = _cached_charts(run, chart_requests)
+        if charts is None:
+            charts = llm.extract(Charts, system, f"Chart requests:\n{request}").charts
+            (run / "video").mkdir(exist_ok=True)
+            (run / "video" / "charts.json").write_text(json.dumps(
+                {"requests": chart_requests, "charts": [c.model_dump() for c in charts]}, indent=2), encoding="utf-8")
+        else:
+            _say("    (reusing the charts built last time; delete video/charts.json to rebuild them)")
         charts += [Chart(kind="statement", title=r[:60], labels=[], values=[], source="")
                    for r in chart_requests[len(charts):]]
 
@@ -214,6 +327,10 @@ def build_plan(run: Path) -> dict:
         elif m["kind"] in ("QUOTE", "CLIP"):
             item = {"kind": "quote", **_quote(m["body"])}
             want = max(4.5, len(item["text"].split()) / 2.5 + 2.0)
+            spoken = m.get("spoken_end")
+            if spoken:
+                want = max(want, spoken + 0.8 - max(m["at"], prev_end + GAP))
+                item["spoken_end"] = round(spoken, 3)
         elif m["kind"] == "ARTICLE":
             art = _article(m["body"], research_text)
             if not art:
@@ -237,6 +354,8 @@ def build_plan(run: Path) -> dict:
         start = max(m["at"], prev_end + GAP)
         nxt = markers[i + 1]["at"] if i + 1 < len(markers) else float("inf")
         soft_end = nxt - GAP if nxt - GAP >= start + 3.0 else start + 3.0
+        if item["kind"] == "quote":
+            soft_end = max(soft_end, start + want)  # a quote is never cut off mid-reading; the next graphic waits
         end = min(start + want, soft_end, m["chapter_end"] - GAP)
         if end - start < 1.5:
             _say(f"  Skipped a {item['kind']} with no room near the end of a chapter: {m['body'][:60]}")
@@ -291,17 +410,18 @@ def _ensure_node_modules() -> None:
 
 
 def render(run: Path, draft: bool = False, plan_only: bool = False, browser: str = "",
-           footage: bool = True, reuse: bool = False) -> Path:
+           footage: bool = True, reuse: bool = False, yes: bool = False) -> Path:
     out_dir = run / "video"
     public = out_dir / "public"
     public.mkdir(parents=True, exist_ok=True)
-    if reuse and (out_dir / "scenes.json").exists():
-        # Same charts, clips and timing as last time; only the look and the channel settings are refreshed.
-        _say("Reusing the last plan (same charts and footage)...")
-        plan = json.loads((out_dir / "scenes.json").read_text(encoding="utf-8"))
-        brand = config.channel().get("brand") or {}
-        plan.update({"channel": config.channel().get("name", ""), "style": brand.get("style", "evidence"),
-                     "intro": float(brand.get("intro_seconds", 3)), "sfx": float(brand.get("sfx_volume", 0.35))})
+    old = out_dir / "scenes.json"
+    if reuse and old.exists():
+        # Same charts and footage as last time (nothing new is bought or downloaded), but the timing,
+        # captions and checks are rebuilt, so fixes to the pipeline reach an already-made video.
+        _say("Re-planning with the same charts and footage...")
+        old_clips = json.loads(old.read_text(encoding="utf-8")).get("broll", [])
+        plan = build_plan(run)
+        broll.keep_old(plan, old_clips, public)
     else:
         _say("Planning the visuals...")
         plan = build_plan(run)
@@ -321,8 +441,17 @@ def render(run: Path, draft: bool = False, plan_only: bool = False, browser: str
     _say(f"  {len(plan['captions'])} captions, {len(plan['chapters'])} chapters, "
          + ", ".join(f"{v} {k}s" for k, v in kinds.items())
          + f", {len(plan['broll'])} footage clips, {plan['duration'] / 60:.1f} minutes")
+
+    # Safety check: the problems a viewer would notice, listed with their times in the video.
+    found = checks.report(plan)
+    (out_dir / "checks.txt").write_text(found, encoding="utf-8")
+    _say("\nChecking the plan...\n" + found)
     if plan_only:
         return scenes
+    if checks.review(plan) and not draft and not yes:
+        answer = input("Render anyway? Type y and press Enter to continue, or just Enter to stop: ")
+        if answer.strip().lower() not in ("y", "yes"):
+            raise SystemExit("Stopped before rendering. The list above is saved in video/checks.txt.")
 
     _ensure_node_modules()
     name = config.slugify(plan["title"]) + ("-draft" if draft else "") + ".mp4"

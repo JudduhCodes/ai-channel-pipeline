@@ -2,7 +2,7 @@
 
 export type Word = { start: number; text: string };
 export type Caption = { start: number; end: number; text: string; words?: Word[] };
-export type Chapter = { start: number; number: number; title: string };
+export type Chapter = { start: number; number: number; title: string; card?: number };
 
 export type ChartSpec = {
   kind: "bar" | "big_number" | "timeline" | "comparison" | "statement";
