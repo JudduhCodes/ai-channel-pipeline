@@ -270,6 +270,16 @@ def _npx() -> str:
     return npx
 
 
+def remotion_cmd() -> list[str]:
+    """How to start Remotion. Runs node.exe directly rather than npx.cmd, because Windows batch files
+    mangle arguments when both the program and a file path contain spaces (e.g. "Social Media Projects")."""
+    node = shutil.which("node") or shutil.which("node.exe")
+    cli = VIDEO_PROJECT / "node_modules" / "@remotion" / "cli" / "remotion-cli.js"
+    if node and cli.exists():
+        return [node, str(cli)]
+    return [_npx(), "remotion"]
+
+
 def _ensure_node_modules() -> None:
     if (VIDEO_PROJECT / "node_modules").exists():
         return
@@ -309,7 +319,7 @@ def render(run: Path, draft: bool = False, plan_only: bool = False, browser: str
     _ensure_node_modules()
     name = config.slugify(plan["title"]) + ("-draft" if draft else "") + ".mp4"
     video = out_dir / name
-    cmd = [_npx(), "remotion", "render", "src/index.ts", "Main", str(video.resolve()),
+    cmd = [*remotion_cmd(), "render", "src/index.ts", "Main", str(video.resolve()),
            f"--props={scenes.resolve()}", f"--public-dir={public.resolve()}"]
     if draft:
         cmd += ["--scale=0.5", "--crf=28"]

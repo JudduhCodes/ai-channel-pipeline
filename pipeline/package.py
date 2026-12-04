@@ -18,7 +18,7 @@ from pydantic import BaseModel
 
 from . import config, llm
 from .llm import _say
-from .visuals import VIDEO_PROJECT, _ensure_node_modules, _npx
+from .visuals import VIDEO_PROJECT, _ensure_node_modules, remotion_cmd
 
 LIMIT = 5000  # YouTube's description limit, in characters
 DISCLOSURE = ("The narrator's voice is AI-generated. The research, writing and testing are checked by a person. "
@@ -133,7 +133,7 @@ def _thumbs(pack: Pack, research: str, out: Path, browser: str) -> list[Path]:
         path = out / f"thumbnail-{n}-{name}.png"
         props_file = out / f".thumb-{name}.json"
         props_file.write_text(json.dumps(props), encoding="utf-8")
-        cmd = [_npx(), "remotion", "still", "src/index.ts", "Thumbnail", str(path.resolve()), f"--props={props_file.resolve()}"]
+        cmd = [*remotion_cmd(), "still", "src/index.ts", "Thumbnail", str(path.resolve()), f"--props={props_file.resolve()}"]
         if browser:
             cmd.append(f"--browser-executable={browser}")
         subprocess.run(cmd, cwd=VIDEO_PROJECT, check=True, capture_output=True)
