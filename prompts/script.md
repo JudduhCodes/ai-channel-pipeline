@@ -10,6 +10,8 @@ Producer's angle: {angle}
 
 Use only facts from the research pack below. Do not add facts, numbers or quotes that are not in it.
 
+Plain language for everyone: a viewer with no tech background must follow every sentence. Explain each technical idea with an everyday comparison the first time it appears (a lock and key, a combination, a library), then use the plain word after that. No acronym or jargon without a one-line explanation, and drop any term the story doesn't need. If a 13-year-old couldn't repeat the point back, rewrite it.
+
 Structure:
 1. Opening line (under 10 seconds): one big framing idea in a single short sentence, the kind people repeat ("Some people are calling 2026 the last normal year."). Not a statistic with qualifiers; an idea the viewer wants explained. The title card plays right after this line.
 2. The first 30 seconds: a bold, named claim or prediction from the pack (who said what), the stakes for the viewer, and the one question the whole video answers, said out loud ("So what happens if these curves don't stop?").
