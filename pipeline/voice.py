@@ -97,7 +97,7 @@ def resolve_voice(name_or_id: str = "") -> tuple[str, str]:
 
 # ---------- script -> narration text ----------
 
-MARKER = re.compile(r"^\[(CHART|DEMO|CLIP|QUOTE|ARTICLE|VISUAL|B-ROLL)\s*:?\s*(.*)\]\s*$", re.I)
+MARKER = re.compile(r"^\[(CHART|DEMO|CLIP|QUOTE|ARTICLE|KEY|POST|SOUNDBITE|VISUAL|B-ROLL)\s*:?\s*(.*)\]\s*$", re.I)
 
 
 def parse_script(script: str) -> list[dict]:

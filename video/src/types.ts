@@ -20,7 +20,13 @@ export type Overlay =
   | { kind: "quote"; start: number; end: number; speaker: string; role?: string; text: string; source?: string }
   | { kind: "chart"; start: number; end: number; chart: ChartSpec }
   | { kind: "demo"; start: number; end: number; text: string; demo?: DemoResult }
-  | { kind: "article"; start: number; end: number; outlet: string; headline: string; date?: string; highlight?: string; source?: string };
+  | { kind: "article"; start: number; end: number; outlet: string; headline: string; date?: string; highlight?: string; source?: string }
+  | { kind: "key"; start: number; end: number; text: string }
+  | { kind: "post"; start: number; end: number; author: string; handle?: string; date?: string; text: string; highlight?: string; source?: string }
+  | { kind: "soundbite"; start: number; end: number; src?: string; speaker: string; role?: string; text: string; source?: string };
+
+// Narration is cut at title cards and soundbites: each piece plays from `from` to `to` in narration.mp3, starting at `at` in the video.
+export type AudioPiece = { at: number; from: number; to: number };
 
 // A real test run by `python -m pipeline demo`, replayed on screen.
 export type DemoTask = {
@@ -46,6 +52,10 @@ export type Scenes = {
   audio: string; // file name inside the public folder
   duration: number; // seconds
   intro?: number; // seconds of title card before the narration starts
+  title_at?: number; // where the title card sits (after the hook line); with it, intro is 0 and times already include the card
+  title_seconds?: number;
+  pieces?: AudioPiece[];
+  captions_mode?: "full" | "keywords"; // keywords: no subtitles while a graphic or footage is up
   outro?: number; // seconds of end screen after the narration (room for YouTube's end screen)
   sfx?: number; // sound effect level, 0 (off) to 1
   captions: Caption[];

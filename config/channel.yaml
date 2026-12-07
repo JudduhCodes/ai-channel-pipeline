@@ -62,7 +62,9 @@ voice:
 # Look of the videos (step 5). Options: casefile, newsprint, signal, midnight (the first test look).
 brand:
   style: "evidence"   # dark case file, built from JD's references (Dec 3 2026). Others: casefile, newsprint, signal, midnight
-  intro_seconds: 3    # title card before the narration starts (0 to start cold)
+  intro_seconds: 3    # title card length (0 = no title card)
+  title_after_hook: true  # Dec 7 2026: the first line plays before the title card, so the video opens on the hook
+  captions: "keywords"    # Dec 7 2026: big keyword callouts and graphics instead of subtitles (full = subtitles all the way through)
   sfx_volume: 0.35    # soft sound effects on animations (0 = off, 1 = loudest)
   outro_seconds: 20   # "Case closed" end screen with empty spaces for YouTube's end screen boxes (0 = none)
 

@@ -11,12 +11,17 @@ Producer's angle: {angle}
 Use only facts from the research pack below. Do not add facts, numbers or quotes that are not in it.
 
 Structure:
-1. Cold open (under 45 seconds): a striking number or quote from the pack, then the stakes for the viewer, then the question the video answers.
-2. Introduce the framing device and promise where it leads.
-3. Chapters of two to three minutes. Each opens with a question, answers it with specific sourced facts, and ends with a line that pulls into the next chapter. Use short callbacks to the framing device to tie chapters together.
-4. One chapter is the honest turn: the strongest counterargument, risk or critic from the pack.
-5. A "what it means for you" chapter that makes the stakes concrete.
-6. A short ending that returns to people and the choices they make, and calls back to the opening.
+1. Opening line (under 10 seconds): one big framing idea in a single short sentence, the kind people repeat ("Some people are calling 2026 the last normal year."). Not a statistic with qualifiers; an idea the viewer wants explained. The title card plays right after this line.
+2. The first 30 seconds: a bold, named claim or prediction from the pack (who said what), the stakes for the viewer, and the one question the whole video answers, said out loud ("So what happens if these curves don't stop?").
+3. A roadmap the viewer can count: name the parts up front ("five things are changing at once", "three bidders") and number them as you reach them ("The first is...", "The second..."), so viewers always know where they are and how much is left.
+4. Chapters of two to three minutes. Each opens with a question, answers it with specific sourced facts, and ends with a line that pulls into the next chapter.
+5. One chapter is the honest turn: the strongest counterargument, risk or critic from the pack. This is our edge: we show the evidence, including the parts that cut against the hype.
+6. A "what it means for you" chapter that makes the stakes concrete.
+7. A short ending that returns to people and the choices they make, and calls back to the opening line.
+
+Beats:
+- One number per beat, in "then, now" form when the pack allows it: "In 2023, about four minutes. Now, about twenty-seven hours."
+- One idea per sentence; most sentences under fifteen words. Cut qualifiers that the on-screen source line already carries.
 
 Keeping viewers watching:
 - Re-hook every 60 to 90 seconds: open a question or tease what's coming ("and the third bidder is the one nobody expected"), then pay it off.
@@ -31,12 +36,15 @@ Writing for the voice:
 
 Format:
 - Start each chapter with a line: `## Chapter N: <short title>`.
-- We never play video clips of other people. When a quote from a real person helps, the narrator reads it in the narration ("As Oregon's attorney general put it, ..."), and you add `[QUOTE: <speaker>, "<exact quote from the pack>"]` on its own line so the edit shows it as an on-screen quote card.
+- When a quote from a real person helps, the narrator reads it ("As Oregon's attorney general put it, ..."), and you add `[QUOTE: <speaker>, "<exact quote from the pack>"]` on its own line so the edit shows it as an on-screen quote card.
+- Soundbites: two or three times per video, let a real person say it in their own voice. Write `[SOUNDBITE: <speaker> | <role> | <where they said it, date> | "<their exact words from the pack, under 15 words>"]` on its own line, and do NOT read those words in the narration: the clip plays in a gap. Introduce the speaker in the sentence before ("Anthropic's CEO doesn't hedge:"). Only use words the pack quotes from a video, interview, keynote or hearing, and say in the pack's source which one.
+- Keyword callouts: the video shows no subtitles, so about every 20 to 40 seconds put the two to four words that matter on screen with `[KEY: <2 to 4 words>]` on its own line ("NOBODY HAD EVER SOLVED", "FOUR MINUTES TO 27 HOURS"). Use them for the number or phrase of the beat, and before each numbered part ("1. LENGTH").
+- Posts: when a real person's post (on X, LinkedIn, a blog) is in the pack word for word, show it with `[POST: <name> | <@handle or site> | <date> | "<exact words>" | <two to five words to highlight>]`. A post whose words aren't in the pack is dropped.
 - Where a chart should appear, write `[CHART: <what it shows>, data from "<research pack section>"]` on its own line.
 - When the narration cites a specific article, paper or report whose title appears in the research pack, you can show it as a news clipping: `[ARTICLE: <outlet or publisher> | <headline exactly as the pack gives it> | <date> | <two to four words of the headline to highlight>]`. Copy the headline word for word from the pack; a clipping whose headline isn't in the pack is dropped. Use two to four per video, on the sources that matter most.
 - Where a demo or on-screen test of the claim would help, write `[DEMO: <what to show>]` on its own line.
-- Put every `[QUOTE]`, `[CHART]`, `[ARTICLE]` and `[DEMO]` line directly before the sentence it goes with. The graphic appears when the narrator reaches that sentence.
-- Keep the screen busy: plan a `[CHART]` or `[QUOTE]` about every 30 to 45 seconds of narration (roughly every 80 to 110 words), in every chapter, including the opening and the last chapter. Open the video with one in the first sentence. When a stretch has no data, use `[CHART: Statement: <the point in under 20 words>]` to put the key idea on screen. Bar charts show eight items at most.
+- Put every marker line (`[QUOTE]`, `[CHART]`, `[KEY]`, `[POST]`, `[ARTICLE]`, `[SOUNDBITE]`, `[DEMO]`) directly before the sentence it goes with. The graphic appears when the narrator reaches that sentence.
+- Keep the screen moving: something new on screen about every 15 to 20 seconds of narration (roughly every 40 to 50 words): a `[CHART]`, `[KEY]`, `[QUOTE]`, `[POST]`, `[ARTICLE]` or `[SOUNDBITE]`, in every chapter, including the opening and the last chapter. Open the video with one in the first sentence. Mix the kinds; never three of one kind in a row. When a stretch has no data, use `[CHART: Statement: <the point in under 20 words>]` to put the key idea on screen. Bar charts show eight items at most.
 - After the script, add `## Sources used` listing every source you drew on.
 
 Research pack:

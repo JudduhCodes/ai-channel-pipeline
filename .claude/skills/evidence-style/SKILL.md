@@ -51,7 +51,13 @@ people's words come up as transcripts on paper, and chapters are exhibits.
 8. **Every video ends on the outro** (`OutroCard`): "Case closed" types out, then two empty 16:9 frames
    (720x405 at x 180 and 1020, y 330) and a 200px circle (centre 960,880) where YouTube's end screen videos and
    subscribe button go. Length is `brand: outro_seconds` (20, YouTube's maximum end screen length).
-9. Captions: the sentence being read, with unsaid words dimmed. They sit big on the left when the
+9. **Since Dec 7 2026 (after JD's Worth Knowing reference): no subtitles while a graphic or footage is up**
+   (`brand: captions: "keywords"`). The words that matter come up as a `KeyCallout` (two to four huge words, last one
+   cyan). The hook line plays before the title card (`brand: title_after_hook`). Real posts show as a `PostCard`
+   (plain dark card, initials avatar, red underline sweep, no platform logos). Short real-voice clips play full screen
+   as a `Soundbite` with a lower third (name, role · source); the narration pauses for them. Something new on screen
+   every 15 to 20 seconds; footage cuts at least every 5 seconds.
+10. Captions (when shown): the sentence being read, with unsaid words dimmed. They sit big on the left when the
    screen is empty, and small at the bottom under a window.
 
 This look deliberately uses a near-black background, mono labels and capital-letter labels. Generic design

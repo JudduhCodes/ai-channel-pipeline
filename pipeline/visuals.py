@@ -159,6 +159,97 @@ def _article(body: str, research: str) -> dict | None:
             "source": f"{outlet}{', ' + date if date else ''}"}
 
 
+def _post(body: str, research: str) -> dict | None:
+    """[POST: Author | @handle | Date | "exact words" | phrase to highlight] -> a post card, if the pack has those words."""
+    parts = [p.strip() for p in body.split("|")]
+    if len(parts) < 4:
+        return None
+    author, handle, date, text = parts[0], parts[1], parts[2], parts[3].strip('"“”').strip()
+    highlight = parts[4].strip('"“”').strip() if len(parts) > 4 else ""
+    flat = lambda x: " ".join(_norm(w) for w in x.split() if _norm(w))
+    if not text or flat(text) not in flat(research):
+        return None  # never show words we can't trace to a source
+    if highlight and flat(highlight) not in flat(text):
+        highlight = ""
+    return {"author": author, "handle": handle, "date": date, "text": text, "highlight": highlight,
+            "source": " · ".join(x for x in (handle, date) if x)}
+
+
+def _soundbite(body: str) -> dict:
+    """[SOUNDBITE: Speaker | Role | Source, date | "exact words"] -> who says what, and where it's from."""
+    parts = [p.strip() for p in body.split("|")]
+    while len(parts) < 4:
+        parts.insert(1, "")
+    return {"speaker": parts[0], "role": parts[1], "source": parts[2], "text": parts[3].strip('"“”').strip()}
+
+
+def _clip_length(path: Path) -> float | None:
+    try:
+        out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)],
+                             capture_output=True, text=True, check=True).stdout
+        return float(out.strip())
+    except (OSError, ValueError, subprocess.CalledProcessError):
+        return None
+
+
+def _insert_gaps(plan: dict, inserts: list[dict]) -> None:
+    """Open gaps in the narration for title cards and soundbites, moving everything after each gap later.
+    Times before this are narration times; after it, video times. Writes plan["pieces"] for the audio."""
+    if not inserts:
+        return
+    inserts.sort(key=lambda i: i["at"])
+    def shift(t: float) -> float:  # a start: anything starting at a gap moves after it
+        return round(t + sum(i["seconds"] for i in inserts if i["at"] <= t + 1e-6), 3)
+
+    def shift_end(t: float) -> float:  # an end: anything ending at a gap stays before it
+        return round(t + sum(i["seconds"] for i in inserts if i["at"] < t - 1e-6), 3)
+    cuts = [i["at"] for i in inserts]
+    split = []
+    for c in plan["captions"]:  # a caption never runs on over a gap: split it there
+        pieces_ = [c]
+        for a in cuts:
+            cur = pieces_[-1]
+            if cur["start"] < a < cur["end"]:
+                ws = cur.get("words") or []
+                head, tail = [w for w in ws if w["start"] < a], [w for w in ws if w["start"] >= a]
+                if head and tail:
+                    pieces_[-1] = {**cur, "end": a, "words": head, "text": " ".join(w["text"] for w in head)}
+                    pieces_.append({**cur, "start": tail[0]["start"], "words": tail, "text": " ".join(w["text"] for w in tail)})
+                else:
+                    cur["end"] = a
+        split += pieces_
+    plan["captions"] = split
+    for c in plan["captions"]:
+        c["start"], c["end"] = shift(c["start"]), shift_end(c["end"])
+        for w in c.get("words", []):
+            w["start"] = shift(w["start"])
+    for ch in plan["chapters"]:
+        ch["start"] = shift(ch["start"])
+    for o in plan["overlays"]:
+        for a in cuts:
+            if o["start"] < a < o["end"]:
+                o["end"] = a
+        o["start"], o["end"] = shift(o["start"]), shift_end(o["end"])
+        if o.get("spoken_end"):
+            o["spoken_end"] = shift(o["spoken_end"])
+    bounds = [0.0] + cuts + [plan["duration"]]
+    pieces = []
+    for k in range(len(bounds) - 1):
+        before = sum(i["seconds"] for i in inserts[:k])
+        pieces.append({"at": round(bounds[k] + before, 3), "from": round(bounds[k], 3), "to": round(bounds[k + 1], 3)})
+        if k < len(inserts):
+            inserts[k]["video_at"] = round(cuts[k] + before, 3)
+    plan["pieces"] = [p for p in pieces if p["to"] - p["from"] > 0.01]
+    plan["duration"] = round(plan["duration"] + sum(i["seconds"] for i in inserts), 3)
+    for i in inserts:
+        if i["kind"] == "title":
+            plan["title_at"], plan["title_seconds"], plan["intro"] = i["video_at"], i["seconds"], 0.0
+        else:
+            plan["overlays"].append({**i["overlay"], "start": i["video_at"], "end": round(i["video_at"] + i["seconds"], 3)})
+    plan["overlays"].sort(key=lambda o: o["start"])
+    plan["inserts"] = [{"at": i["video_at"], "seconds": i["seconds"], "kind": i["kind"]} for i in inserts]
+
+
 def _spoken_end(mk: dict, words: list[list], idx: int) -> float | None:
     """When the narrator says the quote's last words (searching from where the quote card appears)."""
     q = [_norm(w) for w in _quote(mk["body"])["text"].split() if _norm(w)]
@@ -323,7 +414,7 @@ def build_plan(run: Path) -> dict:
             spec = charts[chart_i].model_dump()
             chart_i += 1
             item = {"kind": "chart", "chart": spec}
-            want = 9.0 if spec["kind"] in ("timeline", "bar") else 6.5
+            want = 7.0 if spec["kind"] in ("timeline", "bar") else 5.0
         elif m["kind"] in ("QUOTE", "CLIP"):
             item = {"kind": "quote", **_quote(m["body"])}
             want = max(4.5, len(item["text"].split()) / 2.5 + 2.0)
@@ -338,6 +429,19 @@ def build_plan(run: Path) -> dict:
                 continue
             item = {"kind": "article", **art}
             want = max(5.5, len(art["headline"].split()) / 2.5 + 3.0)
+        elif m["kind"] == "KEY":
+            text = m["body"].strip().strip('"“”').strip()
+            if not text or len(text.split()) > 6:
+                continue
+            item = {"kind": "key", "text": text}
+            want = 2.4
+        elif m["kind"] == "POST":
+            post = _post(m["body"], research_text)
+            if not post:
+                _say(f"  Skipped a post whose words aren't in research.md word for word: {m['body'][:70]}")
+                continue
+            item = {"kind": "post", **post}
+            want = max(5.0, len(post["text"].split()) / 2.5 + 2.5)
         elif m["kind"] == "DEMO":
             demo_i += 1
             item = {"kind": "demo", "text": m["body"]}
@@ -365,7 +469,33 @@ def build_plan(run: Path) -> dict:
     for o in overlays:
         o["start"], o["end"] = round(o["start"], 3), round(o["end"], 3)
 
-    return {
+    brand = config.channel().get("brand") or {}
+    inserts, n_bite = [], 0
+    for m in markers:
+        if m["kind"] != "SOUNDBITE":
+            continue
+        n_bite += 1
+        bite = _soundbite(m["body"])
+        clip = run / "clips" / f"soundbite-{n_bite}.mp4"
+        length = _clip_length(clip) if clip.exists() else None
+        if length is None:
+            _say(f"  Soundbite {n_bite} ({bite['speaker']}) has no clip yet: save it as clips/soundbite-{n_bite}.mp4. "
+                 "Until then it shows as a quote card.")
+            length = round(len(bite["text"].split()) / 2.6 + 0.8, 2)
+        inserts.append({"at": m["at"] - 0.15, "seconds": round(length, 3), "kind": "soundbite",
+                        "overlay": {"kind": "soundbite", **bite, "src": f"clips/soundbite-{n_bite}.mp4" if clip.exists() else None,
+                                    }})
+    intro = float(brand.get("intro_seconds", 3))
+    if intro and brand.get("title_after_hook", True) and captions:
+        first = captions[0]
+        ws = first.get("words") or []
+        stop = next((k for k, w in enumerate(ws) if _ends_sentence(w["text"], ws[k + 1]["text"] if k + 1 < len(ws) else None)), len(ws) - 1)
+        nxt = ws[stop + 1]["start"] if stop + 1 < len(ws) else first["end"]
+        hook_end = min(nxt, ws[stop]["start"] + 0.7) if ws else first["end"]
+        if hook_end < 12:
+            inserts.append({"at": round(hook_end, 3), "seconds": intro, "kind": "title"})
+
+    plan = {
         "title": brief["title"],
         "channel": config.channel().get("name", ""),
         "style": (config.channel().get("brand") or {}).get("style", "evidence"),
@@ -377,7 +507,10 @@ def build_plan(run: Path) -> dict:
         "captions": captions,
         "chapters": chapter_marks,
         "overlays": overlays,
+        "captions_mode": brand.get("captions", "full"),
     }
+    _insert_gaps(plan, inserts)
+    return plan
 
 
 # ---------- render ----------
@@ -432,6 +565,8 @@ def render(run: Path, draft: bool = False, plan_only: bool = False, browser: str
         elif footage:
             _say("  No PIXABAY_API_KEY in .env, so no stock footage this time (free key at pixabay.com/api/docs).")
     shutil.copyfile(run / "narration" / "narration.mp3", public / "narration.mp3")
+    if (run / "clips").exists():  # real-voice soundbites saved by hand
+        shutil.copytree(run / "clips", public / "clips", dirs_exist_ok=True)
     # The channel's sound effects ride along with every render.
     shutil.copytree(VIDEO_PROJECT / "public" / "sfx", public / "sfx", dirs_exist_ok=True)
     scenes = out_dir / "scenes.json"

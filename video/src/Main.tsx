@@ -1,6 +1,6 @@
 import React from "react";
 import { AbsoluteFill, Audio, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
-import { ArticleCard, OutroCard, Background, Dither, CaptionText, IntroCard, SfxProvider, DemoReplay, Hud, ChapterCard, ChartCard, DemoCard, Footage, QuoteCard } from "./components";
+import { ArticleCard, KeyCallout, OutroCard, PostCard, Soundbite, Background, Dither, CaptionText, IntroCard, SfxProvider, DemoReplay, Hud, ChapterCard, ChartCard, DemoCard, Footage, QuoteCard } from "./components";
 import { ThemeProvider, themes } from "./theme";
 import type { Scenes } from "./types";
 
@@ -30,7 +30,12 @@ const Video: React.FC<Scenes> = (props) => {
     <AbsoluteFill style={{ backgroundColor: theme.base }}>
       <Background />
       <Hud chapter={chapter} channel={props.channel} />
-      {props.audio ? <Audio src={staticFile(props.audio)} /> : null}
+      {props.audio && !props.pieces ? <Audio src={staticFile(props.audio)} /> : null}
+      {props.audio && props.pieces ? props.pieces.map((p, i) => (
+        <Sequence key={`a${i}`} from={f(p.at)} durationInFrames={Math.max(1, f(p.to) - f(p.from))} layout="none">
+          <Audio src={staticFile(props.audio)} startFrom={f(p.from)} endAt={f(p.to)} />
+        </Sequence>
+      )) : null}
 
       {(props.broll ?? []).map((b, i) => {
         const frames = Math.max(1, f(b.end) - f(b.start));
@@ -48,6 +53,9 @@ const Video: React.FC<Scenes> = (props) => {
             <AbsoluteFill>
               {o.kind === "quote" ? <QuoteCard speaker={o.speaker} role={o.role} text={o.text} source={o.source} frames={frames} /> : null}
               {o.kind === "chart" ? <ChartCard spec={o.chart} frames={frames} /> : null}
+              {o.kind === "key" ? <KeyCallout text={o.text} frames={frames} /> : null}
+              {o.kind === "post" ? <PostCard author={o.author} handle={o.handle} date={o.date} text={o.text} highlight={o.highlight} source={o.source} frames={frames} /> : null}
+              {o.kind === "soundbite" ? <Soundbite src={o.src} speaker={o.speaker} role={o.role} text={o.text} source={o.source} frames={frames} /> : null}
               {o.kind === "article" ? <ArticleCard outlet={o.outlet} headline={o.headline} date={o.date} highlight={o.highlight} source={o.source} frames={frames} /> : null}
               {o.kind === "demo" ? (o.demo ? <DemoReplay demo={o.demo} frames={frames} /> : <DemoCard text={o.text} frames={frames} />) : null}
             </AbsoluteFill>
@@ -55,7 +63,7 @@ const Video: React.FC<Scenes> = (props) => {
         );
       })}
 
-      {caption && !chapterNow ? (
+      {caption && !chapterNow && !(props.captions_mode === "keywords" && (overlayNow || footageNow)) ? (
         <Sequence key={`c${caption.start}`} from={f(caption.start)} durationInFrames={Math.max(1, f(caption.end) - f(caption.start))} layout="none">
           <CaptionText caption={caption} time={t} compact={compact} overFootage={footageNow && !overlayNow} />
         </Sequence>
@@ -90,6 +98,11 @@ export const Main: React.FC<Scenes> = (props) => {
       <Sequence from={intro} durationInFrames={body} layout="none">
         <Video {...props} />
       </Sequence>
+      {props.title_at !== undefined && props.title_seconds ? (
+        <Sequence from={intro + Math.round(props.title_at * fps)} durationInFrames={Math.round(props.title_seconds * fps)} layout="none">
+          <IntroScreen {...props} frames={Math.round(props.title_seconds * fps)} />
+        </Sequence>
+      ) : null}
       {outro ? (
         <Sequence from={intro + body} durationInFrames={outro} layout="none">
           <OutroScreen {...props} frames={outro} />

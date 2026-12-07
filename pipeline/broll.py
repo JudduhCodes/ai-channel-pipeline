@@ -19,8 +19,8 @@ from .llm import _say
 
 PEXELS_API = "https://api.pexels.com/videos/search"
 PIXABAY_API = "https://pixabay.com/api/videos/"
-MIN_SEGMENT = 3.5   # seconds; shorter gaps keep the plain background
-MAX_SEGMENT = 8.0   # cut to a new shot at least this often
+MIN_SEGMENT = 2.5   # seconds; shorter gaps keep the plain background
+MAX_SEGMENT = 5.0   # cut to a new shot at least this often (fast cuts hold attention)
 
 
 class Pick(BaseModel):
@@ -130,6 +130,7 @@ def keep_old(plan: dict, old_clips: list[dict], public: Path) -> None:
     """Re-use footage from an earlier plan, trimmed so it never sits under a graphic or chapter card."""
     busy = [(o["start"], o["end"]) for o in plan["overlays"]]
     busy += [(c["start"], c["start"] + c.get("card", 2.5)) for c in plan["chapters"] if c["number"] > 0]
+    busy += [(i["at"], i["at"] + i["seconds"]) for i in plan.get("inserts", [])]
     clips = []
     for b in old_clips:
         if not (public / b["src"]).exists():
@@ -148,6 +149,7 @@ def add_broll(plan: dict, public: Path) -> None:
     """Fill quiet stretches of the plan with footage. Downloads into public/broll/."""
     busy = [(o["start"], o["end"]) for o in plan["overlays"]]
     busy += [(c["start"], c["start"] + c.get("card", 2.5)) for c in plan["chapters"] if c["number"] > 0]
+    busy += [(i["at"], i["at"] + i["seconds"]) for i in plan.get("inserts", [])]
     segs = segments(plan["captions"], busy)
     if not segs:
         return

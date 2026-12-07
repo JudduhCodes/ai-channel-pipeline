@@ -23,6 +23,9 @@ One entry per open question you worked on: the question's number and short name,
 ### New since the pack
 Dated developments the pack does not have, each with a source. Write "None found" if there are none.
 
+### Voices
+Up to five short quotes from named people about this story, each under 25 words, copied exactly. Mark each SPOKEN (said on video or audio: give the video's URL, and its time in the video if a transcript shows it) or WRITTEN, with who, where, when and the URL. Include posts (X, LinkedIn, blogs) word for word with name, handle and date. Prefer the people at the center of the story and official channels (company videos, court or hearing recordings, government streams). Write "None found" if there are none.
+
 ### Corrections
 Any fact in the pack that turned out wrong or out of date, with the right version and source. Write "None" if there are none.
 

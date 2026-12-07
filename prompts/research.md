@@ -24,6 +24,8 @@ Dated events, oldest first, each with a source.
 
 ## Quotes worth using
 Short quotes from named people, each under 30 words, with who said it, where, when, and the URL. Only quotes you actually read on the page.
+Mark each one as SPOKEN (said on video or audio: an interview, keynote, podcast, hearing; give the video's URL and, if a transcript shows it, the time in the video, so a few seconds can be clipped) or WRITTEN (an article, filing or report).
+Posts: if a named person posted something that matters (on X, LinkedIn, Threads, a blog), copy the post's words exactly, with name, handle, date and URL.
 
 ## The other side
 The strongest counterarguments, risks or critics, with sources.

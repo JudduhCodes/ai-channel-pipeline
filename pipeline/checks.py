@@ -74,6 +74,10 @@ def review(plan: dict) -> list[tuple[float, str]]:
             if ch["kind"] != "statement" and len(ch["labels"]) != len(ch["values"]):
                 flag(o["start"], f'chart has {len(ch["labels"])} labels but {len(ch["values"])} numbers: "{ch["title"][:50]}"')
 
+        if o["kind"] == "soundbite" and not o.get("src"):
+            flag(o["start"], f'soundbite from {o.get("speaker", "")} has no clip yet (save it as clips/soundbite-N.mp4 in the run folder); '
+                             "it shows as a quote card with silence")
+
     # Long stretches where nothing but captions is on screen.
     covered = sorted([(o["start"], o["end"]) for o in overlays]
                      + [(b["start"], b["end"]) for b in plan.get("broll", [])] + cards)

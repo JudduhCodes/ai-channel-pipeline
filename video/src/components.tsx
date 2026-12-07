@@ -1033,3 +1033,102 @@ export const Footage: React.FC<{ src: string; frames: number }> = ({ src, frames
     </AbsoluteFill>
   );
 };
+
+// ---------- keyword callouts, posts, soundbites (Dec 7 2026, after the niche's top channels) ----------
+
+// Two to four words, huge, in the middle of an empty screen. Replaces full subtitles: the viewer
+// hears the sentence and sees only the words that matter.
+export const KeyCallout: React.FC<{ text: string; frames: number }> = ({ text, frames }) => {
+  const t = useTheme();
+  const frame = useCurrentFrame();
+  const op = useInOut(frames, 6);
+  const words = text.split(/\s+/);
+  const last = words.length - 1;
+  const sweep = interpolate(frame, [6, 18], [0, 1], { ...clamp, easing: ease });
+  const size = text.length > 26 ? 120 : text.length > 16 ? 150 : 190;
+  return (
+    <AbsoluteFill style={{ justifyContent: "center", alignItems: "center", opacity: op, padding: "0 160px" }}>
+      <Sfx name="blip" volume={0.35} />
+      <div style={{ textAlign: "center", fontFamily: t.display, fontWeight: 700, fontSize: size, lineHeight: 0.95, textTransform: "uppercase",
+        letterSpacing: 2, color: t.text, textShadow: "0 8px 40px rgba(0,0,0,0.8)", textWrap: "balance" } as React.CSSProperties}>
+        {words.map((w, i) => {
+          const enter = interpolate(frame, [i * 3, i * 3 + 10], [0, 1], { ...clamp, easing: ease });
+          return (
+            <span key={i} style={{ display: "inline-block", marginRight: i < last ? "0.25em" : 0, opacity: enter,
+              transform: `translateY(${(1 - enter) * 30}px)`, color: i === last ? t.accent2 : t.text,
+              textShadow: i === last ? `0 0 40px ${t.accent2}55` : undefined }}>{w}</span>
+          );
+        })}
+      </div>
+      <div style={{ height: 6, width: 260 * sweep, marginTop: 30, background: t.accent2, boxShadow: `0 0 20px ${t.accent2}` }} />
+    </AbsoluteFill>
+  );
+};
+
+// A real post (X, LinkedIn, a blog...) rebuilt as a plain card: name, handle, date, the exact words, the
+// key phrase swept in red. No platform logos or look-alike UI: the source line says where it was posted.
+export const PostCard: React.FC<{ author: string; handle?: string; date?: string; text: string; highlight?: string; source?: string; frames: number }> = ({
+  author, handle, date, text, highlight, source, frames,
+}) => {
+  const t = useTheme();
+  const frame = useCurrentFrame();
+  const op = useInOut(frames);
+  const enter = useEnter(2);
+  const markAt = Math.min(frames * 0.4, 24);
+  const mark = interpolate(frame, [markAt, markAt + 14], [0, 1], { ...clamp, easing: ease });
+  const i = highlight ? text.toLowerCase().indexOf(highlight.toLowerCase()) : -1;
+  const before = i >= 0 ? text.slice(0, i) : text;
+  const hit = i >= 0 ? text.slice(i, i + highlight!.length) : "";
+  const after = i >= 0 ? text.slice(i + highlight!.length) : "";
+  const size = text.length > 220 ? 48 : text.length > 130 ? 58 : 70;
+  const initials = author.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+  return (
+    <AbsoluteFill style={{ justifyContent: "center", alignItems: "center", opacity: op, paddingBottom: 60 }}>
+      <Sfx name="whoosh" volume={0.4} />
+      {hit ? <Sfx name="highlight" at={markAt} volume={0.5} /> : null}
+      <div style={{ position: "relative", width: 1240, background: "rgba(16,18,21,0.97)", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 18,
+        padding: "52px 70px 96px", boxShadow: "0 40px 90px rgba(0,0,0,0.6)", transform: `translateY(${(1 - enter) * 40}px)` }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 24 }}>
+          <div style={{ width: 84, height: 84, borderRadius: 42, background: "rgba(108,196,240,0.18)", border: `2px solid ${t.accent2}`,
+            display: "flex", alignItems: "center", justifyContent: "center", fontFamily: t.display, fontWeight: 700, fontSize: 36, color: t.accent2 }}>{initials}</div>
+          <div>
+            <div style={{ fontFamily: t.body, fontWeight: 700, fontSize: 38, color: t.text }}>{author}</div>
+            {handle ? <div style={{ fontFamily: t.body, fontSize: 28, color: t.muted }}>{handle}</div> : null}
+          </div>
+        </div>
+        <div style={{ fontFamily: t.body, fontWeight: 500, fontSize: size, lineHeight: 1.32, color: t.text, marginTop: 34 }}>
+          {before}
+          {hit ? (
+            <span style={{ backgroundImage: `linear-gradient(transparent 88%, ${t.accent} 88%)`, backgroundRepeat: "no-repeat",
+              backgroundSize: `${mark * 100}% 100%`, boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone",
+              color: mark > 0.5 ? "#FFFFFF" : t.text } as React.CSSProperties}>{hit}</span>
+          ) : null}
+          {after}
+        </div>
+        <SourceTag text={source ?? date} />
+      </div>
+    </AbsoluteFill>
+  );
+};
+
+// A short real-voice clip (a few seconds of an interview or keynote), full screen with its sound,
+// and a lower third: who, what, where it's from. Without a clip file it shows the words as a quote card.
+export const Soundbite: React.FC<{ src?: string; speaker: string; role?: string; text: string; source?: string; frames: number }> = ({
+  src, speaker, role, text, source, frames,
+}) => {
+  const t = useTheme();
+  const op = useInOut(frames, 6);
+  const enter = useEnter(6);
+  if (!src) return <QuoteCard speaker={speaker} role={role} text={text} source={source} frames={frames} />;
+  return (
+    <AbsoluteFill style={{ opacity: op, backgroundColor: "#000" }}>
+      <OffthreadVideo src={staticFile(src)} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+      <AbsoluteFill style={{ background: "linear-gradient(180deg, transparent 60%, rgba(0,0,0,0.65))" }} />
+      <div style={{ position: "absolute", left: 90, bottom: 110, opacity: enter, transform: `translateX(${(1 - enter) * -30}px)`,
+        borderLeft: `6px solid ${t.accent2}`, paddingLeft: 24 }}>
+        <div style={{ fontFamily: t.display, fontWeight: 700, fontSize: 52, letterSpacing: 2, textTransform: "uppercase", color: t.text }}>{speaker}</div>
+        <div style={{ ...monoLabel(t, 20, "rgba(232,229,222,0.8)"), marginTop: 6 }}>{[role, source].filter(Boolean).join(" · ")}</div>
+      </div>
+    </AbsoluteFill>
+  );
+};
