@@ -3,7 +3,7 @@
 The channel's tracks live in one folder (set under `music:` in config/channel.yaml). Each video
 takes the tracks in turn, starting at a different one per video, crossfaded so the bed never stops.
 The bed is levelled so builds and drops don't jump out, set well under the voice, and pushed down
-further whenever Dean or a sound effect is playing. It fades in after the title intro and comes up
+further whenever Dean or a sound effect is playing. It comes in with the title card (so it is already there when the narrator starts) intro and comes up
 a little on the closing "Case closed" screen.
 
 Tracks that need a credit (Creative Commons) carry it in the config, and the package step puts
@@ -59,12 +59,37 @@ def pick(run: Path, seconds: float) -> list[dict]:
     order, total, i = [], 0.0, first
     while total < seconds + 1:
         t = tracks[i % len(tracks)]
-        order.append({"file": t["file"], "credit": t.get("credit", ""), "path": str(t["path"])})
-        total += _length(t["path"]) - FADE
+        skip = lead_in(t["path"])
+        order.append({"file": t["file"], "credit": t.get("credit", ""), "path": str(t["path"]), "skip": skip})
+        total += _length(t["path"]) - skip - FADE
         i += 1
         if i - first > 50:
             break
     return order
+
+
+def lead_in(path: Path) -> float:
+    """Seconds of quiet build-up at the start of a track: where it first gets within 4 dB of its overall level.
+    The bed starts there, so the music is present from the first line of narration."""
+    out = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-loglevel", "verbose", "-t", "90", "-i", str(path), "-af",
+                          "ebur128=framelog=verbose", "-f", "null", "-"], capture_output=True, text=True).stderr
+    whole, frames = None, []
+    for line in out.splitlines():
+        if " t: " in line and " S: " in line:
+            try:
+                t = float(line.split(" t: ")[1].split()[0])
+                st = float(line.split(" S: ")[1].split()[0])
+            except (IndexError, ValueError):
+                continue
+            frames.append((t, st))
+        elif line.strip().startswith("I:"):
+            whole = float(line.split("I:")[1].split("LUFS")[0])
+    if whole is None:
+        return 0.0
+    for t, st in frames:
+        if t >= 3 and st >= whole - 4:
+            return max(0.0, round(t - 3, 1))  # short-term loudness looks 3 s back
+    return 0.0
 
 
 def credits(order: list[dict]) -> list[str]:
@@ -77,15 +102,17 @@ def credits(order: list[dict]) -> list[str]:
     return out
 
 
-def graph(n: int, intro: float, outro: float, length: float, voice: float) -> str:
+def graph(n: int, intro: float, outro: float, length: float, voice: float, skips: list[float] | None = None) -> str:
     """The ffmpeg filter: input 0 is the video, inputs 1..n the tracks in order. Output label [out]."""
     s = settings()
     level = float(s.get("level_db", -20))   # bed loudness compared with the video's own sound
     duck = float(s.get("duck_db", 8))       # extra dip while there's voice or a sound effect
-    chain = "[1:a]aresample=48000,aformat=channel_layouts=stereo[m1];"
+    skips = skips or [0.0] * n
+    trim = lambda k: f"atrim=start={skips[k - 1]:.2f},asetpts=PTS-STARTPTS," if skips[k - 1] else ""
+    chain = f"[1:a]{trim(1)}aresample=48000,aformat=channel_layouts=stereo[m1];"
     last = "m1"
     for k in range(2, n + 1):
-        chain += f"[{k}:a]aresample=48000,aformat=channel_layouts=stereo[r{k}];"
+        chain += f"[{k}:a]{trim(k)}aresample=48000,aformat=channel_layouts=stereo[r{k}];"
         chain += f"[{last}][r{k}]acrossfade=d={FADE}:c1=tri:c2=tri[m{k}];"
         last = f"m{k}"
     body_end = max(intro + 1, length - outro)
@@ -97,7 +124,7 @@ def graph(n: int, intro: float, outro: float, length: float, voice: float) -> st
     # lift it on the outro (no voice there), fade out at the very end, and dip it under speech.
     chain += (f"[{last}]atrim=0:{length:.3f},loudnorm=I={voice + level:.1f}:LRA=5:TP=-6,aresample=48000,"
               f"volume='if(gte(t,{body_end:.3f}),{10 ** (lift / 20):.4f},1)':eval=frame,"
-              f"afade=t=in:st={intro:.3f}:d=3,afade=t=out:st={max(0, length - 4):.3f}:d=4[bed];"
+              f"afade=t=in:st=0:d=1,afade=t=out:st={max(0, length - 4):.3f}:d=4[bed];"
               f"[0:a]aresample=48000,aformat=channel_layouts=stereo,asplit[v][sc];"
               f"[bed][sc]sidechaincompress=threshold={threshold:.5f}:ratio={ratio:.2f}:attack=40:release=700:makeup=1[ducked];"
               f"[v][ducked]amix=inputs=2:duration=first:normalize=0[out]")
@@ -116,7 +143,7 @@ def mix(video: Path, order: list[dict], intro: float, outro: float) -> bool:
         inputs += ["-i", t["path"]]
     tmp = video.with_name(video.stem + ".music.mp4")
     cmd = [ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-i", str(video), *inputs,
-           "-filter_complex", graph(len(order), intro, outro, length, voice), "-map", "0:v", "-map", "[out]",
+           "-filter_complex", graph(len(order), intro, outro, length, voice, [t.get("skip", 0.0) for t in order]), "-map", "0:v", "-map", "[out]",
            "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", str(tmp)]
     try:
         subprocess.run(cmd, check=True)

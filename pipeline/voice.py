@@ -238,7 +238,9 @@ def _pace_file() -> Path:
 def measured_pace() -> int | None:
     """Median words a minute over the last five narrations, or None before the first one."""
     try:
-        runs = json.loads(_pace_file().read_text(encoding="utf-8"))[-5:]
+        runs = json.loads(_pace_file().read_text(encoding="utf-8"))
+        current = (_settings().get("name") or "").lower()
+        runs = [r for r in runs if (r.get("voice") or "").lower().startswith(current)][-5:]  # only this narrator's pace
     except (OSError, ValueError):
         return None
     paces = sorted(r["wpm"] for r in runs if r.get("wpm"))
