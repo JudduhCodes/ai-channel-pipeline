@@ -101,13 +101,48 @@ const Big: React.FC<{ children: React.ReactNode; size?: number; style?: React.CS
 // Each thumbnail takes its words from props, so the pipeline can make one for every video.
 // `lines` is the big headline (2 or 3 lines); the last line is cyan.
 export type ThumbProps = {
-  variant: "number" | "list" | "ladder";
+  variant: "number" | "list" | "ladder" | "curve" | "stat";
   lines?: string[];
   value?: string; // number: the big red figure, e.g. "−19%"
   label?: string; // number: the line under it
   tag?: string; // the window's title bar
   items?: { text: string; gone: boolean }[]; // list: tasks, crossed out when gone
   rungs?: string[]; // ladder: top to bottom; the bottom rung is the red one
+  // curve / stat: one huge word or number (value), up to 3 short words under it (lines), a small source line (tag)
+};
+
+// The bold layouts (after the niche's top thumbnails): one huge red figure that reads at phone size,
+// a few words, and one glowing picture. Nothing small that needs reading.
+const Glow: React.FC<{ d: string; color: string; w: number; o?: number }> = ({ d, color, w, o = 1 }) => (
+  <g opacity={o}>
+    <path d={d} fill="none" stroke={color} strokeWidth={w * 4} strokeLinecap="round" opacity={0.18} filter="url(#blur)" />
+    <path d={d} fill="none" stroke={color} strokeWidth={w} strokeLinecap="round" />
+  </g>
+);
+
+const Rising: React.FC = () => {
+  // Exponential curves, like the time-horizon chart: the top one is the red "now".
+  const curve = (k: number, lift: number) => {
+    const pts: string[] = [];
+    for (let i = 0; i <= 40; i++) {
+      const x = 20 + i * 15;
+      const top = 40 + (1 - 1 / k) * 260; // the red curve climbs highest
+      const y = 520 - lift - (480 - lift - top) * (Math.exp(i / 8) - 1) / (Math.exp(5) - 1);
+      pts.push(`${i ? "L" : "M"}${x},${y.toFixed(1)}`);
+    }
+    return pts.join(" ");
+  };
+  return (
+    <svg width={640} height={560} viewBox="0 0 640 560" style={{ overflow: "visible" }}>
+      <defs><filter id="blur"><feGaussianBlur stdDeviation="10" /></filter></defs>
+      {[140, 280, 420].map((y) => <line key={y} x1={20} x2={620} y1={y} y2={y} stroke="rgba(232,229,222,0.08)" strokeWidth={2} />)}
+      <line x1={20} x2={620} y1={520} y2={520} stroke="rgba(232,229,222,0.35)" strokeWidth={3} />
+      <Glow d={curve(1.6, 0)} color={t.accent2} w={7} o={0.35} />
+      <Glow d={curve(1.35, 12)} color={t.accent2} w={7} o={0.6} />
+      <Glow d={curve(1.15, 24)} color={t.accent2} w={8} />
+      <Glow d={curve(1.0, 36)} color={t.accent} w={10} />
+    </svg>
+  );
 };
 
 const Headline: React.FC<{ lines: string[]; size: number }> = ({ lines, size }) => (
@@ -137,6 +172,41 @@ export const Thumbnail: React.FC<ThumbProps> = ({ variant, lines, value, label, 
           <div style={{ ...monoLabel(t, 20, "rgba(232,229,222,0.7)"), marginTop: 10 }}>{label ?? "young workers, ai-exposed jobs"}</div>
         </div>
       </Win>);
+  }
+  if (variant === "curve" || variant === "stat") {
+    const words = lines ?? (variant === "curve" ? ["AI's clock", "is speeding up"] : ["fewer young", "workers"]);
+    const big = value ?? (variant === "curve" ? "12 HRS." : "−19%");
+    return (
+      <Frame>
+        <AbsoluteFill style={{ padding: "70px 0 0 80px" }}>
+          <div style={{ fontFamily: t.display, fontWeight: 700, fontSize: big.length > 6 ? 230 : 290, lineHeight: 0.86, color: t.accent,
+            textShadow: `0 0 60px ${t.accent}66`, whiteSpace: "nowrap" }}>{big}</div>
+          <div style={{ marginTop: 26 }}>
+            {words.map((w, i) => <Big key={i} size={96} style={i === words.length - 1 ? { color: t.accent2 } : undefined}>{w}</Big>)}
+          </div>
+          {tag ? <div style={{ ...monoLabel(t, 22, "rgba(232,229,222,0.55)"), marginTop: 22 }}>{tag}</div> : null}
+        </AbsoluteFill>
+        <AbsoluteFill style={{ left: "auto", right: 40, top: 110, width: 640 }}>
+          {variant === "curve" ? <Rising /> : (
+            <svg width={600} height={540} viewBox="0 0 600 540" style={{ transform: "translate(150px, 60px) scale(0.78)", transformOrigin: "top left" }}>
+              <defs><filter id="blur"><feGaussianBlur stdDeviation="10" /></filter></defs>
+              {[0, 1, 2, 3, 4].map((i) => {
+                const h = i === 4 ? 210 : 380 + i * 12;
+                const x = 40 + i * 112;
+                const red = i === 4;
+                return (
+                  <g key={i}>
+                    {red ? <rect x={x - 10} y={500 - h - 10} width={92} height={h + 10} fill={t.accent} opacity={0.25} filter="url(#blur)" /> : null}
+                    <rect x={x} y={500 - h} width={72} height={h} rx={6} fill={red ? t.accent : "rgba(108,196,240,0.75)"} />
+                  </g>
+                );
+              })}
+              <line x1={20} x2={590} y1={500} y2={500} stroke="rgba(232,229,222,0.35)" strokeWidth={3} />
+            </svg>
+          )}
+        </AbsoluteFill>
+      </Frame>
+    );
   }
   if (variant === "list") {
     const l = lines ?? ["AI takes", "these", "first"];
