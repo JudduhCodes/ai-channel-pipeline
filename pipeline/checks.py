@@ -15,6 +15,7 @@ MIN_VISIBLE = 1.2      # seconds a caption must stay readable
 MIN_WORDS = 3
 MAX_WORDS = 18
 MIN_OVERLAY = 3.0      # seconds a graphic must stay up
+MIN_KEY = 2.0          # keyword callouts are meant to be quick (they're planned at 2.4s)
 MAX_BARS = 8
 MAX_EMPTY = 20.0       # seconds with only captions on screen
 
@@ -57,7 +58,7 @@ def review(plan: dict) -> list[tuple[float, str]]:
     for i, o in enumerate(overlays):
         name = o["kind"] if o["kind"] != "chart" else f'{o["chart"]["kind"].replace("_", " ")} chart'
         length = o["end"] - o["start"]
-        if length < MIN_OVERLAY:
+        if length < (MIN_KEY if o["kind"] == "key" else MIN_OVERLAY):
             flag(o["start"], f"{name} is only up for {length:.1f}s")
         if o["kind"] == "quote" and o.get("spoken_end") and o["end"] < o["spoken_end"] - 0.05:
             flag(o["start"], f'quote card leaves {o["spoken_end"] - o["end"]:.1f}s before the narrator finishes '
@@ -71,7 +72,7 @@ def review(plan: dict) -> list[tuple[float, str]]:
             ch = o["chart"]
             if ch["kind"] == "bar" and len(ch["labels"]) > MAX_BARS:
                 flag(o["start"], f'bar chart has {len(ch["labels"])} rows (most that fit is {MAX_BARS}): "{ch["title"][:50]}"')
-            if ch["kind"] != "statement" and len(ch["labels"]) != len(ch["values"]):
+            if ch["kind"] not in ("statement", "timeline") and len(ch["labels"]) != len(ch["values"]):
                 flag(o["start"], f'chart has {len(ch["labels"])} labels but {len(ch["values"])} numbers: "{ch["title"][:50]}"')
 
         if o["kind"] == "soundbite" and not o.get("src"):
