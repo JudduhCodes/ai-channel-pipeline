@@ -18,6 +18,7 @@ MIN_OVERLAY = 3.0      # seconds a graphic must stay up
 MIN_KEY = 2.0          # keyword callouts are meant to be quick (they're planned at 2.4s)
 MAX_BARS = 8
 MAX_EMPTY = 20.0       # seconds with only captions on screen
+FIRST_CLIP = 15.0      # JD's rule (Dec 7 2026): a real-voice clip within the first 15 seconds
 
 
 def _clock(seconds: float) -> str:
@@ -78,6 +79,11 @@ def review(plan: dict) -> list[tuple[float, str]]:
         if o["kind"] == "soundbite" and not o.get("src"):
             flag(o["start"], f'soundbite from {o.get("speaker", "")} has no clip yet (save it as clips/soundbite-N.mp4 in the run folder); '
                              "it shows as a quote card with silence")
+
+    # JD's rule: when the video has clips, the first one starts within the first 15 seconds.
+    bites = [o for o in overlays if o["kind"] == "soundbite"]
+    if bites and bites[0]["start"] + intro > FIRST_CLIP:
+        flag(bites[0]["start"], f"first clip starts after {FIRST_CLIP:.0f}s (move a [SOUNDBITE] up to the opening)")
 
     # Long stretches where nothing but captions is on screen.
     covered = sorted([(o["start"], o["end"]) for o in overlays]
