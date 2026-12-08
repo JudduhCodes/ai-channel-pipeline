@@ -75,6 +75,7 @@ export type Scenes = {
   outro?: number; // seconds of end screen after the narration (room for YouTube's end screen)
   sfx?: number; // sound effect level, 0 (off) to 1
   captions: Caption[];
+  caption_windows?: [number, number][];
   chapters: Chapter[];
   overlays: Overlay[];
   broll?: Broll[];

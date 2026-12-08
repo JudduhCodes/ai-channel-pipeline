@@ -586,6 +586,28 @@ def build_plan(run: Path) -> dict:
     return plan
 
 
+HOLDABLE = {"key", "scene", "chart", "quote", "post", "article", "demo"}
+
+
+def _settle_captions(plan: dict) -> None:
+    """Keyword mode: decide once where subtitles may appear, so they never flash up for a moment.
+
+    A short empty moment between two graphics (under checks.MIN_FREE seconds) is filled by holding the
+    graphic before it a little longer. If that one can't be held (footage, a clip, a chapter card), the
+    moment stays empty without subtitles. Only longer pauses become caption windows.
+    """
+    if plan.get("captions_mode") != "keywords":
+        return
+    for a, b in checks.free_gaps(plan):
+        if b - a >= checks.MIN_FREE or a <= 0.05:
+            continue
+        before = [x for x in checks.busy_spans(plan) if abs(x[1] - a) < 0.06]
+        held = [x[2] for x in before if isinstance(x[2], dict) and x[2].get("kind") in HOLDABLE and x[2] in plan["overlays"]]
+        if held and b < plan["duration"]:
+            held[-1]["end"] = round(b, 3)
+    plan["caption_windows"] = [[round(a, 3), round(b, 3)] for a, b in checks.free_gaps(plan) if b - a >= checks.MIN_FREE]
+
+
 # ---------- render ----------
 
 def _npx() -> str:
@@ -642,6 +664,7 @@ def render(run: Path, draft: bool = False, plan_only: bool = False, browser: str
         shutil.copytree(run / "clips", public / "clips", dirs_exist_ok=True)
     # The channel's sound effects ride along with every render.
     shutil.copytree(VIDEO_PROJECT / "public" / "sfx", public / "sfx", dirs_exist_ok=True)
+    _settle_captions(plan)
     scenes = out_dir / "scenes.json"
     scenes.write_text(json.dumps(plan, indent=2), encoding="utf-8")
     kinds = {}

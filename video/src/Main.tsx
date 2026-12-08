@@ -18,6 +18,8 @@ const Video: React.FC<Scenes> = (props) => {
   const footageNow = (props.broll ?? []).some((b) => t >= b.start && t < b.end);
   const chapterNow = props.chapters.some((c) => c.number > 0 && t >= c.start && t < c.start + (c.card ?? CHAPTER_CARD_SECONDS));
   const caption = props.captions.find((c) => t >= c.start && t < c.end);
+  // Keyword mode: subtitles only inside the pauses the planner picked (never a flash between graphics).
+  const inWindow = !props.caption_windows || props.caption_windows.some(([a, b]) => t >= a && t < b);
   // Small captions at the bottom while a graphic (or windowed footage) is up, big ones otherwise.
   // Decided once per caption, so a caption never jumps between the two sizes while it is on screen.
   const smallForFootage = theme.footage === "photo" || theme.footage === "window";
@@ -65,7 +67,7 @@ const Video: React.FC<Scenes> = (props) => {
         );
       })}
 
-      {caption && !chapterNow && !(props.captions_mode === "keywords" && (overlayNow || footageNow)) ? (
+      {caption && !chapterNow && !(props.captions_mode === "keywords" && (overlayNow || footageNow || !inWindow)) ? (
         <Sequence key={`c${caption.start}`} from={f(caption.start)} durationInFrames={Math.max(1, f(caption.end) - f(caption.start))} layout="none">
           <CaptionText caption={caption} time={t} compact={compact} overFootage={footageNow && !overlayNow} />
         </Sequence>
