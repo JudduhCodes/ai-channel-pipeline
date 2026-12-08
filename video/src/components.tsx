@@ -571,7 +571,7 @@ export const ArticleCard: React.FC<{ outlet: string; headline: string; date?: st
   return (
     <AbsoluteFill style={{ padding: "120px 0 250px", alignItems: "center", justifyContent: "center", opacity: op }}>
       <Sfx name="whoosh" volume={0.45} />
-      {hit ? <Sfx name="highlight" at={markAt} volume={0.5} /> : null}
+      {hit ? <Sfx name="highlight" at={markAt} volume={0.3} /> : null}
       <div style={{ position: "relative", width: 1360, transform: `translateY(${(1 - enter) * 40}px) rotate(${-1.2 + 0.4 * enter}deg)`,
         filter: "drop-shadow(0 40px 60px rgba(0,0,0,0.6))" }}>
         <div style={{ position: "relative", background: "radial-gradient(ellipse at 30% 20%, #E2DDD1, #D6D0C2 70%)", padding: "48px 80px 90px",
@@ -1085,7 +1085,7 @@ export const PostCard: React.FC<{ author: string; handle?: string; date?: string
   return (
     <AbsoluteFill style={{ justifyContent: "center", alignItems: "center", opacity: op, paddingBottom: 60 }}>
       <Sfx name="whoosh" volume={0.4} />
-      {hit ? <Sfx name="highlight" at={markAt} volume={0.5} /> : null}
+      {hit ? <Sfx name="highlight" at={markAt} volume={0.3} /> : null}
       <div style={{ position: "relative", width: 1240, background: "rgba(16,18,21,0.97)", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 18,
         padding: "52px 70px 96px", boxShadow: "0 40px 90px rgba(0,0,0,0.6)", transform: `translateY(${(1 - enter) * 40}px)` }}>
         <div style={{ display: "flex", alignItems: "center", gap: 24 }}>

@@ -25,6 +25,7 @@ from .voice import parse_script
 VIDEO_PROJECT = config.ROOT / "video"
 CHAPTER_CARD = 2.5      # seconds the chapter title card stays up
 GAP = 0.25              # breathing room between overlays
+POST_MAX = 12.0         # a post card leaves once there's been time to read it (JD: 30s was far too long)
 
 
 class Chart(BaseModel):
@@ -441,7 +442,7 @@ def build_plan(run: Path) -> dict:
                 _say(f"  Skipped a post whose words aren't in research.md word for word: {m['body'][:70]}")
                 continue
             item = {"kind": "post", **post}
-            want = max(5.0, len(post["text"].split()) / 2.5 + 2.5)
+            want = min(POST_MAX, max(4.5, len(post["text"].split()) / 4.0 + 1.5))  # time to read it, no longer
         elif m["kind"] == "DEMO":
             demo_i += 1
             item = {"kind": "demo", "text": m["body"]}
@@ -487,11 +488,17 @@ def build_plan(run: Path) -> dict:
                                     }})
     intro = float(brand.get("intro_seconds", 3))
     if intro and brand.get("title_after_hook", True) and captions:
-        first = captions[0]
-        ws = first.get("words") or []
-        stop = next((k for k, w in enumerate(ws) if _ends_sentence(w["text"], ws[k + 1]["text"] if k + 1 < len(ws) else None)), len(ws) - 1)
-        nxt = ws[stop + 1]["start"] if stop + 1 < len(ws) else first["end"]
-        hook_end = min(nxt, ws[stop]["start"] + 0.7) if ws else first["end"]
+        # The title card goes after the first full sentence, which may run over several captions.
+        ws = [w for c in captions[:6] for w in (c.get("words") or [])]
+        stop = next((k for k, w in enumerate(ws) if _ends_sentence(w["text"], ws[k + 1]["text"] if k + 1 < len(ws) else None)), None)
+        if stop is None:
+            hook_end = 99.0
+        elif stop + 1 < len(ws):
+            # Cut in the pause before the next sentence: never before the last word can have finished.
+            last = ws[stop]["start"]
+            hook_end = max(last + 0.5, min(ws[stop + 1]["start"] - 0.05, last + 1.2))
+        else:
+            hook_end = captions[min(5, len(captions) - 1)]["end"]
         if hook_end < 12:
             inserts.append({"at": round(hook_end, 3), "seconds": intro, "kind": "title"})
 
