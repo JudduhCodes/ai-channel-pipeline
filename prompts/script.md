@@ -38,17 +38,20 @@ Writing for the voice:
 - Write "A.I." with periods so the voice reads it as letters.
 - No stage directions in the narration itself.
 
-Picture first (JD, Dec 7: "more on-screen graphics that visualize what is being explained, and scripts written around that"):
+Picture first (JD, Dec 7: "nearly everything needs to be demonstrated on screen with an animation"):
 - Plan every beat as a picture, then write the narration for that picture. Before you write a paragraph, decide what the viewer sees, and write words that describe what is on screen ("Picture one hundred break-ins. Thirteen started with a stolen login.").
-- Something new on screen every 8 to 12 seconds of narration (about every 20 to 30 words). Mix the kinds: an explainer scene, a keyword, a chart, a quote, a post, a clipping, a soundbite.
-- Explain ideas with explainer scenes, not words alone. `[SCENE: <type>: <what it shows>]` on its own line, where type is:
-  - `grid` for a share or count ("grid: 13 in 100 breaches started with stolen logins, Verizon 2026");
-  - `people` for a share of people ("people: 6 in 10 breaches involved a person");
+- Nearly every sentence gets something on screen. A new visual every 5 to 8 seconds of narration (about every 12 to 20 words). The screen should almost never show the narration's words alone. Stretches without a marker get stock footage, which is the fallback, not the plan.
+- Most of those visuals are animated explainer scenes. `[SCENE: <type>: <what it shows>]` on its own line, where type is:
   - `flow` for how something travels or happens, two to four steps joined by arrows, with the step that matters highlighted ("flow: your phone -> the connection (highlight, warning) -> your bank");
   - `icons` for two to four things compared or listed ("icons: password vs passkey, highlight passkey");
-  - `stamp` for a one-to-three-word verdict ("stamp: NOT BROKEN, nobody has publicly cracked the main lock").
-  Use eight to fifteen scenes per video. Every number in a scene must be in the research pack.
-- When the video has a central comparison (a house key and an armored truck, a diary and a thief), show it as a scene the first time it comes up and bring the same scene back when you return to it.
+  - `anatomy` for one object and its parts, with the part that matters highlighted ("anatomy: the armored truck: the lock (scrambles your data), the seal (proves it's your bank), highlight the seal");
+  - `shift` for something that moved or changed, old value then new ("shift: deadline 2035 -> 2027");
+  - `message` for a text, alert or scam someone receives ("message: from 'Your Bank': URGENT encryption upgrade, tap here; stamp SCAM");
+  - `redacted` for anything secret, withheld or unknown ("redacted: the labs' statement, with which lock and the methods blacked out; stamp WITHHELD");
+  - `stamp` for a one-to-three-word verdict ("stamp: NOT BROKEN, nobody has publicly cracked the main lock");
+  - `grid` for a share or count ("grid: 13 in 100 breaches started with stolen logins, Verizon 2026"), and `people` for a share of people.
+  Use 25 to 40 scenes per video. Expand the look, don't repeat it (JD, Dec 7): never the same scene type twice in a row, at most two `grid` or `people` scenes per video, and use every type that fits the story. Every number in a scene must be in the research pack.
+- When the video has a central comparison (a house key and an armored truck, a diary and a thief), show it as a scene the first time it comes up and bring it back, changed, when you return to it (now with the new lock, now with the thief).
 
 Format:
 - Start each chapter with a line: `## Chapter N: <short title>`.
@@ -60,7 +63,7 @@ Format:
 - When the narration cites a specific article, paper or report whose title appears in the research pack, you can show it as a news clipping: `[ARTICLE: <outlet or publisher> | <headline exactly as the pack gives it> | <date> | <two to four words of the headline to highlight>]`. Copy the headline word for word from the pack; a clipping whose headline isn't in the pack is dropped. Use two to four per video, on the sources that matter most.
 - Where a demo or on-screen test of the claim would help, write `[DEMO: <what to show>]` on its own line.
 - Put every marker line (`[SCENE]`, `[QUOTE]`, `[CHART]`, `[KEY]`, `[POST]`, `[ARTICLE]`, `[SOUNDBITE]`, `[DEMO]`) directly before the sentence it goes with. The graphic appears when the narrator reaches that sentence.
-- Keep the screen moving: something new on screen every 8 to 12 seconds of narration (see Picture first): a `[SCENE]`, `[CHART]`, `[KEY]`, `[QUOTE]`, `[POST]`, `[ARTICLE]` or `[SOUNDBITE]`, in every chapter, including the opening and the last chapter. Open the video with one in the first sentence. Mix the kinds; never three of one kind in a row. When a stretch has no data, use `[CHART: Statement: <the point in under 20 words>]` to put the key idea on screen. Bar charts show eight items at most.
+- Keep the screen moving: something new on screen every 5 to 8 seconds of narration (see Picture first): a `[SCENE]`, `[CHART]`, `[KEY]`, `[QUOTE]`, `[POST]`, `[ARTICLE]` or `[SOUNDBITE]`, in every chapter, including the opening and the last chapter. Open the video with one in the first sentence. Mix the kinds; never three of one kind in a row. When a stretch has no data, use `[CHART: Statement: <the point in under 20 words>]` to put the key idea on screen. Bar charts show eight items at most.
 - After the script, add `## Sources used` listing every source you drew on.
 
 Research pack:

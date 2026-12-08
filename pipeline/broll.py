@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 from pathlib import Path
 
 import requests
@@ -100,9 +101,13 @@ def _search_pixabay(query: str, need: float, used: set[int]) -> dict | None:
                                          "safesearch": "true", "per_page": 50}, timeout=30)
     if r.status_code in (400, 401, 403) and "key" in r.text.lower():
         raise SystemExit("Pixabay rejected the API key. Check PIXABAY_API_KEY in .env.")
-    if r.status_code == 429:
-        _say("    Pixabay says we're searching too fast; skipping this clip.")
-        return None
+    if r.status_code == 429:  # Pixabay allows about 100 searches a minute: wait once, then try again
+        _say("    Pixabay says we're searching too fast; waiting a minute...")
+        time.sleep(61)
+        r = requests.get(PIXABAY_API, params={"key": _key("PIXABAY_API_KEY"), "q": query[:100], "video_type": "film",
+                                             "safesearch": "true", "per_page": 50}, timeout=30)
+        if r.status_code == 429:
+            return None
     r.raise_for_status()
     for v in r.json().get("hits", []):
         if v["id"] in used or v.get("duration", 0) < need or not _relevant(query, v.get("tags", "")):

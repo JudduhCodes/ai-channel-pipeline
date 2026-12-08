@@ -19,7 +19,7 @@ export type ChartSpec = {
 // An explainer scene: a picture of the idea, not a chart (video/src/scenes.tsx).
 export type SceneItem = { icon: string; label: string; note?: string };
 export type SceneSpec = {
-  type: "grid" | "people" | "flow" | "icons" | "stamp";
+  type: "grid" | "people" | "flow" | "icons" | "stamp" | "shift" | "anatomy" | "message" | "redacted";
   title?: string;
   caption?: string;
   items?: SceneItem[];

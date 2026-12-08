@@ -52,7 +52,7 @@ class SceneItem(BaseModel):
 
 class Scene(BaseModel):
     """An explainer picture of the idea (video/src/scenes.tsx): a count grid, a row of people, a flow, icons or a stamp."""
-    type: Literal["grid", "people", "flow", "icons", "stamp"]
+    type: Literal["grid", "people", "flow", "icons", "stamp", "shift", "anatomy", "message", "redacted"]
     title: str = ""
     caption: str = ""
     items: list[SceneItem] = []
@@ -68,7 +68,8 @@ class SceneSet(BaseModel):
     scenes: list[Scene]
 
 
-SCENE_SECONDS = {"grid": 6.0, "people": 5.5, "flow": 6.5, "icons": 5.5, "stamp": 3.2}
+SCENE_SECONDS = {"grid": 6.0, "people": 5.5, "flow": 6.5, "icons": 5.5, "stamp": 3.2,
+                 "shift": 5.0, "anatomy": 6.5, "message": 5.5, "redacted": 5.0}
 
 
 def _icon_names() -> list[str]:

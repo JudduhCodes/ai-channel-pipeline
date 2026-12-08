@@ -339,6 +339,11 @@ def retime(run: Path, tempo: float) -> Path:
 
 
 def _sha(text: str) -> str:
+    """Fingerprint of the spoken words only: moving a marker or a line break doesn't count as a change."""
+    return hashlib.sha256(" ".join(text.split()).encode("utf-8")).hexdigest()[:16]
+
+
+def _old_sha(text: str) -> str:  # fingerprints written before Dec 7 2026 included line breaks
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
 
@@ -355,7 +360,7 @@ def _reusable(out: Path, chapters: list, voice_id: str, only: set[int]) -> dict[
     by_sha = {m["text_sha"]: j for j, m in enumerate(old["chapters"]) if m.get("text_sha") and j < len(old_t)}
     keep, used = {}, set()
     for i, (_, text) in enumerate(chapters, 1):
-        j = by_sha.get(_sha(text))
+        j = by_sha.get(_sha(text), by_sha.get(_old_sha(text)))
         if j is None and i - 1 < min(len(old["chapters"]), len(old_t)):
             m = old["chapters"][i - 1]
             if not m.get("text_sha") and only and i not in only:

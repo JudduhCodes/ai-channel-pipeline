@@ -6,6 +6,10 @@ Scene types:
 - "flow": two to four things joined by arrows, in order: how something travels or happens. sep is "arrow". Each item has an icon, a short label (one to three words) and an optional note (two to five words). highlight is the index of the step that matters (it turns red), or null. mark is a small badge icon on the highlighted step ("warning", "x", "check", "lock", "unlock"), or null.
 - "icons": two to four things side by side to compare or list. sep is "vs" (two things compared), "plus" (things that add up) or "none" (a list). Same item fields and highlight as flow.
 - "stamp": one short verdict stamped in red ("NOT BROKEN", "SCAM", "NO PROOF YET"): title is the stamp (one to three words), caption is one plain sentence under it, items may hold one entry whose icon sits above the stamp (label empty).
+- "shift": a value moving along a track, for anything that changed or moved: a deadline pulled forward, a record pushed up, then versus now. items has exactly two entries: the old value then the new one. label is the value itself, short ("2035", "829 BITS", "20 MILLION"), note says what it is in two to four words ("old plan", "new target"). title says what moved; caption one plain line.
+- "anatomy": one object with its parts labelled, drawn out with leader lines, for "what is this made of" or "which part is the problem". items[0] is the object (icon, label); items[1..4] are its parts (label one to three words, note two to five words; icon unused). highlight is the index of the part that matters, counted among the parts (0 is the first part), or null.
+- "message": a text message arriving on a phone, for scams, alerts and warnings people receive. items has one entry: the sender (icon, label such as "Your Bank" or "Unknown number", note such as "text message · now"). caption is the message text, under 90 characters, written the way a real scam or alert would read. title is an optional red verdict stamped over it ("SCAM", "FAKE"), or empty.
+- "redacted": a case document with some lines blacked out, for anything kept secret, withheld or unknown. caption is the document's header ("Joint statement · Dec 5, 2026"). items are three to five lines (label is the line's text; note is "redacted" for a line to black out, otherwise empty; icon unused). Lines that are not redacted must be facts from the pack. title is an optional red stamp ("WITHHELD", "NOT PUBLISHED").
 
 Rules:
 - Numbers (total, lit, any number in a title, caption or note) must come from the research pack below. Never invent or estimate one. If the pack has no number for a grid or people request, use "icons" or "stamp" instead.
@@ -13,6 +17,7 @@ Rules:
 - icon must be one of these names, exactly: {icons}
 - Pick the icon that a viewer recognises fastest. A person is "person", a company or agency is "building" or "government", AI is "robot" or "brain", a website is "browser", encryption is "lock".
 - source: for grid and people (and any scene showing a number), the short source name as written in the pack, plus its date if given. Otherwise empty.
+- Follow the type the request asks for. If it names none, pick the one that shows the idea best, and vary: never the same type twice in a row, and at most two grid or people scenes in a video.
 - Return one scene per request, in the same order.
 
 Research pack:
