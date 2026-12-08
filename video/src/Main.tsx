@@ -2,6 +2,7 @@ import React from "react";
 import { AbsoluteFill, Audio, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { ArticleCard, KeyCallout, OutroCard, PostCard, Soundbite, Background, Dither, CaptionText, IntroCard, SfxProvider, DemoReplay, Hud, ChapterCard, ChartCard, DemoCard, Footage, QuoteCard } from "./components";
 import { ThemeProvider, themes } from "./theme";
+import { SceneCard } from "./scenes";
 import type { Scenes } from "./types";
 
 const CHAPTER_CARD_SECONDS = 2.5;
@@ -54,6 +55,7 @@ const Video: React.FC<Scenes> = (props) => {
               {o.kind === "quote" ? <QuoteCard speaker={o.speaker} role={o.role} text={o.text} source={o.source} frames={frames} /> : null}
               {o.kind === "chart" ? <ChartCard spec={o.chart} frames={frames} /> : null}
               {o.kind === "key" ? <KeyCallout text={o.text} frames={frames} /> : null}
+              {o.kind === "scene" ? <SceneCard spec={o.scene} frames={frames} /> : null}
               {o.kind === "post" ? <PostCard author={o.author} handle={o.handle} date={o.date} text={o.text} highlight={o.highlight} source={o.source} frames={frames} /> : null}
               {o.kind === "soundbite" ? <Soundbite src={o.src} speaker={o.speaker} role={o.role} text={o.text} source={o.source} frames={frames} /> : null}
               {o.kind === "article" ? <ArticleCard outlet={o.outlet} headline={o.headline} date={o.date} highlight={o.highlight} source={o.source} frames={frames} /> : null}

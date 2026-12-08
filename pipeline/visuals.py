@@ -44,6 +44,62 @@ class Charts(BaseModel):
     charts: list[Chart]
 
 
+class SceneItem(BaseModel):
+    icon: str
+    label: str
+    note: str = ""
+
+
+class Scene(BaseModel):
+    """An explainer picture of the idea (video/src/scenes.tsx): a count grid, a row of people, a flow, icons or a stamp."""
+    type: Literal["grid", "people", "flow", "icons", "stamp"]
+    title: str = ""
+    caption: str = ""
+    items: list[SceneItem] = []
+    total: Optional[int] = None
+    lit: Optional[int] = None
+    highlight: Optional[int] = None
+    mark: Optional[str] = None
+    sep: Literal["arrow", "vs", "plus", "none"] = "none"
+    source: str = ""
+
+
+class SceneSet(BaseModel):
+    scenes: list[Scene]
+
+
+SCENE_SECONDS = {"grid": 6.0, "people": 5.5, "flow": 6.5, "icons": 5.5, "stamp": 3.2}
+
+
+def _icon_names() -> list[str]:
+    src = (VIDEO_PROJECT / "src" / "icons.ts").read_text(encoding="utf-8")
+    return re.findall(r'^  "([a-z0-9-]+)":', src, flags=re.M)
+
+
+def _build_scenes(run: Path, requests: list[str], research: str) -> list[Scene]:
+    """Turn [SCENE: ...] descriptions into scene specs, reusing last time's if the requests haven't changed."""
+    cache = run / "video" / "scene-specs.json"
+    if cache.exists():
+        data = json.loads(cache.read_text(encoding="utf-8"))
+        if data.get("requests") == requests:
+            _say("    (reusing the scenes built last time; delete video/scene-specs.json to rebuild them)")
+            return [Scene(**s) for s in data["scenes"]]
+    icons = _icon_names()
+    system = (config.prompt("scenes").replace("{icons}", ", ".join(icons)).replace("{research}", research))
+    request = "\n".join(f"{i + 1}. {r}" for i, r in enumerate(requests))
+    scenes = llm.extract(SceneSet, system, f"Scene requests:\n{request}").scenes
+    scenes = (scenes + [Scene(type="stamp", title=r[:24]) for r in requests[len(scenes):]])[:len(requests)]
+    for s in scenes:  # an icon we don't have would draw as a question mark
+        for it in s.items:
+            if it.icon not in icons:
+                it.icon = "question"
+        if s.mark and s.mark not in icons:
+            s.mark = "warning"
+    (run / "video").mkdir(exist_ok=True)
+    cache.write_text(json.dumps({"requests": requests, "scenes": [s.model_dump() for s in scenes]}, indent=2), encoding="utf-8")
+    return scenes
+
+
 # ---------- timing ----------
 
 MAX_WORDS = 16       # most words in one caption (two lines)
@@ -407,11 +463,21 @@ def build_plan(run: Path) -> dict:
                    for r in chart_requests[len(charts):]]
 
     research_text = (run / "research.md").read_text(encoding="utf-8") if (run / "research.md").exists() else ""
+    scene_requests = [m["body"] for m in markers if m["kind"] == "SCENE"]
+    scenes: list[Scene] = []
+    if scene_requests:
+        _say(f"  Building {len(scene_requests)} explainer scenes...")
+        scenes = _build_scenes(run, scene_requests, research_text)
 
     # Each graphic starts at its sentence. If two land together, the second waits for the first.
-    overlays, chart_i, demo_i, prev_end = [], 0, 0, 0.0
+    overlays, chart_i, demo_i, scene_i, prev_end = [], 0, 0, 0, 0.0
     for i, m in enumerate(markers):
-        if m["kind"] == "CHART":
+        if m["kind"] == "SCENE":
+            spec = scenes[scene_i].model_dump()
+            scene_i += 1
+            item = {"kind": "scene", "scene": spec}
+            want = SCENE_SECONDS[spec["type"]] + (0.8 * max(0, len(spec["items"]) - 3) if spec["type"] == "flow" else 0)
+        elif m["kind"] == "CHART":
             spec = charts[chart_i].model_dump()
             chart_i += 1
             item = {"kind": "chart", "chart": spec}

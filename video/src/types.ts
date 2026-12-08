@@ -16,7 +16,23 @@ export type ChartSpec = {
   source: string;
 };
 
+// An explainer scene: a picture of the idea, not a chart (video/src/scenes.tsx).
+export type SceneItem = { icon: string; label: string; note?: string };
+export type SceneSpec = {
+  type: "grid" | "people" | "flow" | "icons" | "stamp";
+  title?: string;
+  caption?: string;
+  items?: SceneItem[];
+  total?: number; // grid and people: how many in all
+  lit?: number; // grid and people: how many light up in red
+  highlight?: number | null; // flow and icons: the item that matters (turns red)
+  mark?: string | null; // flow and icons: small icon badge on the highlighted item, e.g. "warning" or "x"
+  sep?: "arrow" | "vs" | "plus" | "none";
+  source?: string;
+};
+
 export type Overlay =
+  | { kind: "scene"; start: number; end: number; scene: SceneSpec }
   | { kind: "quote"; start: number; end: number; speaker: string; role?: string; text: string; source?: string }
   | { kind: "chart"; start: number; end: number; chart: ChartSpec }
   | { kind: "demo"; start: number; end: number; text: string; demo?: DemoResult }

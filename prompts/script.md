@@ -36,6 +36,18 @@ Writing for the voice:
 - Write "A.I." with periods so the voice reads it as letters.
 - No stage directions in the narration itself.
 
+Picture first (JD, Dec 7: "more on-screen graphics that visualize what is being explained, and scripts written around that"):
+- Plan every beat as a picture, then write the narration for that picture. Before you write a paragraph, decide what the viewer sees, and write words that describe what is on screen ("Picture one hundred break-ins. Thirteen started with a stolen login.").
+- Something new on screen every 8 to 12 seconds of narration (about every 20 to 30 words). Mix the kinds: an explainer scene, a keyword, a chart, a quote, a post, a clipping, a soundbite.
+- Explain ideas with explainer scenes, not words alone. `[SCENE: <type>: <what it shows>]` on its own line, where type is:
+  - `grid` for a share or count ("grid: 13 in 100 breaches started with stolen logins, Verizon 2026");
+  - `people` for a share of people ("people: 6 in 10 breaches involved a person");
+  - `flow` for how something travels or happens, two to four steps joined by arrows, with the step that matters highlighted ("flow: your phone -> the connection (highlight, warning) -> your bank");
+  - `icons` for two to four things compared or listed ("icons: password vs passkey, highlight passkey");
+  - `stamp` for a one-to-three-word verdict ("stamp: NOT BROKEN, nobody has publicly cracked the main lock").
+  Use eight to fifteen scenes per video. Every number in a scene must be in the research pack.
+- When the video has a central comparison (a house key and an armored truck, a diary and a thief), show it as a scene the first time it comes up and bring the same scene back when you return to it.
+
 Format:
 - Start each chapter with a line: `## Chapter N: <short title>`.
 - When a quote from a real person helps, the narrator reads it ("As Oregon's attorney general put it, ..."), and you add `[QUOTE: <speaker>, "<exact quote from the pack>"]` on its own line so the edit shows it as an on-screen quote card.
@@ -45,8 +57,8 @@ Format:
 - Where a chart should appear, write `[CHART: <what it shows>, data from "<research pack section>"]` on its own line.
 - When the narration cites a specific article, paper or report whose title appears in the research pack, you can show it as a news clipping: `[ARTICLE: <outlet or publisher> | <headline exactly as the pack gives it> | <date> | <two to four words of the headline to highlight>]`. Copy the headline word for word from the pack; a clipping whose headline isn't in the pack is dropped. Use two to four per video, on the sources that matter most.
 - Where a demo or on-screen test of the claim would help, write `[DEMO: <what to show>]` on its own line.
-- Put every marker line (`[QUOTE]`, `[CHART]`, `[KEY]`, `[POST]`, `[ARTICLE]`, `[SOUNDBITE]`, `[DEMO]`) directly before the sentence it goes with. The graphic appears when the narrator reaches that sentence.
-- Keep the screen moving: something new on screen about every 15 to 20 seconds of narration (roughly every 40 to 50 words): a `[CHART]`, `[KEY]`, `[QUOTE]`, `[POST]`, `[ARTICLE]` or `[SOUNDBITE]`, in every chapter, including the opening and the last chapter. Open the video with one in the first sentence. Mix the kinds; never three of one kind in a row. When a stretch has no data, use `[CHART: Statement: <the point in under 20 words>]` to put the key idea on screen. Bar charts show eight items at most.
+- Put every marker line (`[SCENE]`, `[QUOTE]`, `[CHART]`, `[KEY]`, `[POST]`, `[ARTICLE]`, `[SOUNDBITE]`, `[DEMO]`) directly before the sentence it goes with. The graphic appears when the narrator reaches that sentence.
+- Keep the screen moving: something new on screen every 8 to 12 seconds of narration (see Picture first): a `[SCENE]`, `[CHART]`, `[KEY]`, `[QUOTE]`, `[POST]`, `[ARTICLE]` or `[SOUNDBITE]`, in every chapter, including the opening and the last chapter. Open the video with one in the first sentence. Mix the kinds; never three of one kind in a row. When a stretch has no data, use `[CHART: Statement: <the point in under 20 words>]` to put the key idea on screen. Bar charts show eight items at most.
 - After the script, add `## Sources used` listing every source you drew on.
 
 Research pack:

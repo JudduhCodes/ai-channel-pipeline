@@ -64,6 +64,15 @@ This look deliberately uses a near-black background, mono labels and capital-let
 advice (including the `frontend-design` skill) calls those defaults. Here they are JD's brief, so keep them.
 Use that advice for *new* things, such as thumbnails, without breaking these rules.
 
+## Explainer scenes (Dec 7, JD: "more on-screen graphics that visualize what is being explained")
+
+`SceneCard` in `video/src/scenes.tsx`, full screen on the desk, no window: `grid` (a share as tiles, the lit ones red),
+`people` (a share as person icons), `flow` (two to four icons in circles joined by dashed arrows, the step that matters
+in red with a small badge), `icons` (side by side, "vs", "+" or a plain list) and `stamp` (a red verdict that lands last,
+rotated -5°). Icons are a curated Lucide set (ISC) in `video/src/icons.ts`; add new ones from lucide-static there.
+Script marker: `[SCENE: <type>: <what it shows>]`; `prompts/scenes.md` turns it into a spec (numbers only from the
+research pack, cached in `video/scene-specs.json`). Scripts are written picture-first, something new every 8 to 12 s.
+
 ## News clippings
 
 `ArticleCard` shows a real headline as a clipping: dim paper with a torn bottom edge, the outlet in Playfair, the date
