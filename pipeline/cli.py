@@ -17,7 +17,7 @@ import argparse
 import json
 from pathlib import Path
 
-from . import demo, llm, music, package, steps, visuals, voice
+from . import clips, demo, llm, music, package, steps, visuals, voice
 
 
 def main() -> None:
@@ -71,6 +71,13 @@ def main() -> None:
     vis.add_argument("--yes", action="store_true", help="Render even if the automatic checks find something")
     vis.add_argument("--browser", default="", help=argparse.SUPPRESS)
 
+    cl = sub.add_parser("clip", help="Cut a soundbite out of a screen recording into the run's clips folder")
+    cl.add_argument("run", type=Path, help="The run folder")
+    cl.add_argument("recording", type=Path, help="Your screen recording (.mp4)")
+    cl.add_argument("--start", required=True, help="When the words start in the recording, e.g. 4.5 or 0:04.5")
+    cl.add_argument("--end", required=True, help="When the words end, e.g. 9 or 0:09")
+    cl.add_argument("--number", type=int, default=0, help="Soundbite number; default is the next free one")
+
     mu = sub.add_parser("music", help="Add background music to a video that's already rendered (no re-render)")
     mu.add_argument("run", type=Path, help="The run folder, after the visuals step")
 
@@ -93,6 +100,10 @@ def main() -> None:
         else:
             out = voice.narrate(a.run, a.voice, a.yes)
             print(f"Narration written to {out}. Listen through before the edit.")
+        return
+    if a.cmd == "clip":
+        out = clips.cut(a.run, a.recording, a.start, a.end, a.number)
+        print(f"Saved {out}. Play it once to check it starts and ends cleanly.")
         return
     if a.cmd == "topics":
         out = steps.propose_topics(a.count, a.days)
