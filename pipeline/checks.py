@@ -17,7 +17,8 @@ MAX_WORDS = 18
 MIN_OVERLAY = 3.0      # seconds a graphic must stay up
 MIN_KEY = 2.0          # keyword callouts are meant to be quick (they're planned at 2.4s)
 MAX_BARS = 8
-MAX_EMPTY = 20.0       # seconds with only captions on screen
+MAX_EMPTY = 6.0        # seconds with only captions on screen (JD, Dec 7: keep these to an absolute minimum)
+MIN_CAPTION_SHOWN = 1.5  # keyword mode: a subtitle shown for less than this is hidden instead
 FIRST_CLIP = 15.0
 MIN_FREE = 2.5         # keyword mode: shorter empty moments between graphics never show subtitles      # JD's rule (Dec 7 2026): a real-voice clip within the first 15 seconds
 
@@ -41,8 +42,8 @@ def busy_spans(plan: dict) -> list[tuple[float, float, object]]:
 
 def free_gaps(plan: dict) -> list[tuple[float, float]]:
     """Moments with nothing on screen but the background (where keyword mode shows subtitles)."""
-    gaps, t = [], 0.0
-    for a, b, _ in busy_spans(plan) + [(plan["duration"], plan["duration"], None)]:
+    gaps, t, end = [], 0.0, plan["duration"]
+    for a, b, _ in [x for x in busy_spans(plan) if x[0] < end] + [(end, end, None)]:
         if a > t + 0.03:
             gaps.append((t, a))
         t = max(t, b)
@@ -105,9 +106,16 @@ def review(plan: dict) -> list[tuple[float, str]]:
         if windows is None:
             windows = free_gaps(plan)
         for a, b in windows:
-            shown = sum(_overlap(a, b, c["start"], c["end"]) for c in caps)
+            shown = sum(_overlap(a, b, c["start"], c["end"]) for c in caps if not c.get("hide"))
             if 0 < shown and b - a < MIN_FREE:
                 flag(a, f"subtitles flash up for only {b - a:.1f}s between graphics")
+        for c in caps:
+            if c.get("hide"):
+                continue
+            shown = sum(_overlap(a, b, c["start"], c["end"]) for a, b in windows)
+            if 0 < shown < MIN_CAPTION_SHOWN:
+                flag(max(c["start"], next(a for a, b in windows if _overlap(a, b, c["start"], c["end"]) > 0)),
+                     f'subtitle shows for only {shown:.1f}s: "{c["text"][:50]}"')
 
     # JD's rule: when the video has clips, the first one starts within the first 15 seconds.
     bites = [o for o in overlays if o["kind"] == "soundbite"]

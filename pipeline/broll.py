@@ -19,7 +19,7 @@ from .llm import _say
 
 PEXELS_API = "https://api.pexels.com/videos/search"
 PIXABAY_API = "https://pixabay.com/api/videos/"
-MIN_SEGMENT = 2.5   # seconds; shorter gaps keep the plain background
+MIN_SEGMENT = 2.0   # seconds; shorter gaps are covered by holding the graphic before them
 MAX_SEGMENT = 5.0   # cut to a new shot at least this often (fast cuts hold attention)
 
 
@@ -45,23 +45,33 @@ def available() -> bool:
     return bool(provider())
 
 
-def segments(captions: list[dict], busy: list[tuple[float, float]]) -> list[dict]:
-    """Group captions into stretches of 3.5 to 8 seconds that have no chart, quote or card on screen."""
-    def free(c):
-        return all(c["end"] <= a or c["start"] >= b for a, b in busy)
-
-    out, current = [], None
-    for c in captions:
-        if not free(c):
-            current = None
+def segments(captions: list[dict], busy: list[tuple[float, float]], end: float | None = None) -> list[dict]:
+    """Every stretch with nothing on screen, cut into shots of at most MAX_SEGMENT seconds,
+    with the words spoken during each (JD, Dec 7: almost nothing should be captions alone)."""
+    end = end if end is not None else (captions[-1]["end"] if captions else 0.0)
+    gaps, t = [], 0.0
+    for a, b in sorted(busy) + [(end, end)]:
+        if a > t + 0.03:
+            gaps.append((t, min(a, end)))
+        t = max(t, b)
+    out = []
+    for a, b in gaps:
+        if b - a < MIN_SEGMENT:
             continue
-        if current and c["start"] - current["end"] < 0.3 and c["end"] - current["start"] <= MAX_SEGMENT:
-            current["end"] = c["end"]
-            current["text"] += " " + c["text"]
-        else:
-            current = {"start": c["start"], "end": c["end"], "text": c["text"]}
-            out.append(current)
-    return [s for s in out if s["end"] - s["start"] >= MIN_SEGMENT]
+        n = max(1, -int(-(b - a) // MAX_SEGMENT))
+        step = (b - a) / n
+        for k in range(n):
+            s0, s1 = a + k * step, a + (k + 1) * step
+            words = " ".join(c["text"] for c in captions if c["end"] > s0 and c["start"] < s1)
+            if words:
+                out.append({"start": round(s0, 3), "end": round(s1, 3), "text": words})
+    return out
+
+
+# When a search finds nothing, try these calm, generic shots before leaving the screen empty.
+FALLBACK = ["hands typing on laptop keyboard", "server room blinking lights", "city traffic at night",
+            "person scrolling smartphone", "data center corridor", "office worker at computer night",
+            "network cables server rack", "person reading phone on train"]
 
 
 def _search(query: str, need: float, used: set[int]) -> dict | None:
@@ -133,9 +143,9 @@ def keep_old(plan: dict, old_clips: list[dict], public: Path) -> None:
     busy += [(i["at"], i["at"] + i["seconds"]) for i in plan.get("inserts", [])]
     clips = []
     for b in old_clips:
-        if not (public / b["src"]).exists():
+        if not (public / b["src"]).exists() or b["start"] >= plan["duration"] - 1:
             continue
-        pieces = [(b["start"], b["end"])]
+        pieces = [(b["start"], min(b["end"], plan["duration"]))]
         for a, z in busy:
             pieces = [p for s, e in pieces for p in ((s, min(e, a)), (max(s, z), e)) if p[1] - p[0] > 0.01]
         if pieces:
@@ -146,12 +156,15 @@ def keep_old(plan: dict, old_clips: list[dict], public: Path) -> None:
 
 
 def add_broll(plan: dict, public: Path) -> None:
-    """Fill quiet stretches of the plan with footage. Downloads into public/broll/."""
-    busy = [(o["start"], o["end"]) for o in plan["overlays"]]
+    """Fill quiet stretches of the plan with footage. Downloads into public/broll/.
+    Footage already in plan["broll"] (kept from last time) stays; only the empty stretches get new shots."""
+    kept = list(plan.get("broll") or [])
+    busy = [(o["start"], o["end"]) for o in plan["overlays"]] + [(b["start"], b["end"]) for b in kept]
     busy += [(c["start"], c["start"] + c.get("card", 2.5)) for c in plan["chapters"] if c["number"] > 0]
     busy += [(i["at"], i["at"] + i["seconds"]) for i in plan.get("inserts", [])]
-    segs = segments(plan["captions"], busy)
+    segs = segments(plan["captions"], busy, plan.get("duration"))
     if not segs:
+        plan["broll"] = kept
         return
     _say(f"  Choosing stock footage for {len(segs)} stretches...")
     listing = "\n".join(f"{i + 1}. {s['text']}" for i, s in enumerate(segs))
@@ -162,14 +175,23 @@ def add_broll(plan: dict, public: Path) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     cache_file = folder / "cache.json"
     cache = json.loads(cache_file.read_text(encoding="utf-8")) if cache_file.exists() else {}
-    used: set[int] = set()
-    credits, clips = [], []
+    used: set[int] = {int(Path(b["src"]).stem) for b in kept if Path(b["src"]).stem.isdigit()}
+    credits, clips = [], list(kept)
+    spare = iter(FALLBACK * 4)
     for i, s in enumerate(segs):
         q = query_for.get(i)
         if not q:
             continue
         need = s["end"] - s["start"] + 0.5
         hit = _search(q, need, used)
+        if not hit:  # a shorter search, then a calm generic shot
+            short = " ".join([w for w in q.split() if w.lower() not in STOP][:2])
+            hit = _search(short, need, used) if short and short != q else None
+        for _ in range(3):
+            if hit:
+                break
+            q = next(spare, "")
+            hit = _search(q, need, used) if q else None
         if not hit:
             continue
         used.add(hit["id"])
@@ -186,6 +208,9 @@ def add_broll(plan: dict, public: Path) -> None:
                       "src": f"broll/{name}", "query": q})
         credits.append(f"{hit['author']} on {provider()}: {hit['page']}")
     cache_file.write_text(json.dumps(cache, indent=2), encoding="utf-8")
-    plan["broll"] = clips
-    (public.parent / "footage-credits.txt").write_text(
-        f"Stock footage ({provider()} license, credit optional):\n" + "\n".join(credits) + "\n", encoding="utf-8")
+    plan["broll"] = sorted(clips, key=lambda c: c["start"])
+    credits_file = public.parent / "footage-credits.txt"
+    old = credits_file.read_text(encoding="utf-8").splitlines()[1:] if credits_file.exists() else []
+    lines = list(dict.fromkeys(old + credits))
+    credits_file.write_text(f"Stock footage ({provider()} license, credit optional):\n" + "\n".join(lines) + "\n",
+                            encoding="utf-8")

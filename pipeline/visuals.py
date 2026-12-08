@@ -586,6 +586,7 @@ def build_plan(run: Path) -> dict:
     return plan
 
 
+HOLD_MAX = 6.0  # an empty stretch shorter than this keeps the graphic before it on screen instead (JD, Dec 7)
 HOLDABLE = {"key", "scene", "chart", "quote", "post", "article", "demo"}
 
 
@@ -599,13 +600,17 @@ def _settle_captions(plan: dict) -> None:
     if plan.get("captions_mode") != "keywords":
         return
     for a, b in checks.free_gaps(plan):
-        if b - a >= checks.MIN_FREE or a <= 0.05:
+        if b - a >= HOLD_MAX or a <= 0.05:
             continue
         before = [x for x in checks.busy_spans(plan) if abs(x[1] - a) < 0.06]
         held = [x[2] for x in before if isinstance(x[2], dict) and x[2].get("kind") in HOLDABLE and x[2] in plan["overlays"]]
         if held and b < plan["duration"]:
             held[-1]["end"] = round(b, 3)
     plan["caption_windows"] = [[round(a, 3), round(b, 3)] for a, b in checks.free_gaps(plan) if b - a >= checks.MIN_FREE]
+    # A subtitle that would only peek into a window for a moment stays hidden.
+    for c in plan["captions"]:
+        shown = sum(max(0.0, min(b, c["end"]) - max(a, c["start"])) for a, b in plan["caption_windows"])
+        c["hide"] = shown < checks.MIN_CAPTION_SHOWN
 
 
 # ---------- render ----------
@@ -651,6 +656,8 @@ def render(run: Path, draft: bool = False, plan_only: bool = False, browser: str
         old_clips = json.loads(old.read_text(encoding="utf-8")).get("broll", [])
         plan = build_plan(run)
         broll.keep_old(plan, old_clips, public)
+        if footage and broll.available():  # new empty stretches (new timing, new graphics) get footage too
+            broll.add_broll(plan, public)
     else:
         _say("Planning the visuals...")
         plan = build_plan(run)

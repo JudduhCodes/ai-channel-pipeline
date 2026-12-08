@@ -1,7 +1,7 @@
 // The shape of video/scenes.json, written by pipeline/visuals.py.
 
 export type Word = { start: number; text: string };
-export type Caption = { start: number; end: number; text: string; words?: Word[] };
+export type Caption = { start: number; end: number; text: string; words?: Word[]; hide?: boolean };
 export type Chapter = { start: number; number: number; title: string; card?: number };
 
 export type ChartSpec = {
