@@ -697,7 +697,12 @@ def render(run: Path, draft: bool = False, plan_only: bool = False, browser: str
     _ensure_node_modules()
     name = config.slugify(plan["title"]) + ("-draft" if draft else "") + ".mp4"
     video = out_dir / name
-    cmd = [*remotion_cmd(), "render", "src/index.ts", "Main", str(video.resolve()),
+    # Render into a local folder first: if the old video is open in a player (or OneDrive is syncing it),
+    # Windows won't let Remotion replace it at the very end (EPERM, Dec 7), and the whole render is lost.
+    staging = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "ai-channel-render-out"
+    staging.mkdir(parents=True, exist_ok=True)
+    rendered = staging / name
+    cmd = [*remotion_cmd(), "render", "src/index.ts", "Main", str(rendered),
            f"--props={scenes.resolve()}", f"--public-dir={public.resolve()}"]
     if draft:
         cmd += ["--scale=0.5", "--crf=28"]
@@ -723,6 +728,14 @@ def render(run: Path, draft: bool = False, plan_only: bool = False, browser: str
                 raise
             _say("\nThe render stopped on a temporary-file error. Trying once more (this starts the render over)...\n")
     shutil.rmtree(tmp, ignore_errors=True)
+    try:
+        video.unlink(missing_ok=True)
+        shutil.move(str(rendered), str(video))
+    except PermissionError:
+        video = video.with_name(video.stem + "-new.mp4")
+        video.unlink(missing_ok=True)
+        shutil.move(str(rendered), str(video))
+        _say(f"  The old video is open somewhere (a player, or OneDrive syncing it), so this one is saved as {video.name}.")
     total = plan["duration"] + plan.get("intro", 0) + plan.get("outro", 0)
     tracks = music.pick(run, total)
     if tracks:
