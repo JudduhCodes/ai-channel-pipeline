@@ -56,6 +56,8 @@ def main() -> None:
     vt = sub.add_parser("voice-test", help="Read one sample with several voices to compare them")
     vt.add_argument("names", nargs="+", help='Voice names, e.g. "Brian" "Alice"')
     vt.add_argument("--yes", action="store_true")
+    vt.add_argument("--models", nargs="+", default=None,
+                    help="Compare models too, e.g. --models eleven_multilingual_v2 eleven_v4")
 
     d = sub.add_parser("demo", help="Step 4b: run the script's [DEMO] tests for real and score them")
     d.add_argument("run", type=Path, help="The run folder that holds script.md")
@@ -93,7 +95,7 @@ def main() -> None:
             for item in voice.list_voices():
                 print(f"{item['name']}  ({item['voice_id']})")
         elif a.cmd == "voice-test":
-            out = voice.voice_test(a.names, a.yes)
+            out = voice.voice_test(a.names, a.yes, a.models)
             print(f"Samples written to {out}. Listen and pick one.")
         elif a.tempo:
             out = voice.retime(a.run, a.tempo)

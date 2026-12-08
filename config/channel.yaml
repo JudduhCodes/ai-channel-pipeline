@@ -44,7 +44,7 @@ avoid:
 # Narration (step 4). Pick the voice after running: python -m pipeline voice-test "Name A" "Name B"
 voice:
   name: "Justin Time"              # JD chose Justin Time on Dec 7 2026 for the passwords video (Dean voiced videos 1-2; Jake tried briefly)
-  model: "eleven_multilingual_v2"  # ElevenLabs' recommended model for long narration
+  model: "eleven_v4"              # JD asked for Eleven v4 on Dec 7 2026 (videos 1-2 used eleven_multilingual_v2). v4 has no style/speed sliders: only stability and similarity below
   output_format: "mp3_44100_128"
   tempo: 1.0                      # playback speed applied after recording (1.1 = 10% faster, same pitch)
   settings:

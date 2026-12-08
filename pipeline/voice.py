@@ -26,6 +26,16 @@ from .llm import _say
 
 API = "https://api.elevenlabs.io"
 CHUNK_CHARS = 2500        # well under every model's per-request limit
+DIALOGUE_CHARS = 1900     # Eleven v3/v4 go through the Text to Dialogue API: 2,000 characters a request
+
+
+def _model(model: str = "") -> str:
+    return model or _settings().get("model", "eleven_multilingual_v2")
+
+
+def _dialogue(model: str) -> bool:
+    """Eleven v3 and v4 are only offered through the Text to Dialogue API (one voice is fine)."""
+    return model.startswith(("eleven_v3", "eleven_v4"))
 CREATOR_MONTHLY_CHARS = 121_000  # approximate monthly quota on the Creator plan
 
 
@@ -160,10 +170,26 @@ def _chunks(text: str, limit: int = CHUNK_CHARS) -> list[str]:
 
 # ---------- speech ----------
 
-def _speak(voice_id: str, text: str, out: Path, prev: str = "", nxt: str = "") -> list[list]:
+def _speak(voice_id: str, text: str, out: Path, prev: str = "", nxt: str = "", model: str = "") -> list[list]:
     """Write the audio to `out` and return [[word, start_seconds], ...] for the text."""
     st = _settings()
-    body = {"text": text, "model_id": st.get("model", "eleven_multilingual_v2")}
+    model = _model(model)
+    if _dialogue(model):
+        vs = st.get("settings") or {}
+        settings = {"stability": vs.get("stability", 0.5),
+                    "similarity": vs.get("similarity", vs.get("similarity_boost", 0.75))}
+        body = {"inputs": [{"text": text, "voice_id": voice_id}], "model_id": model, "settings": settings}
+        if prev:
+            body["previous_text"] = prev[-100:]
+        if nxt:
+            body["future_text"] = nxt[:100]
+        r = requests.post(f"{API}/v1/text-to-dialogue/with-timestamps", headers={"xi-api-key": _key()},
+                          params={"output_format": st.get("output_format", "mp3_44100_128")}, json=body, timeout=300)
+        _raise(r)
+        data = r.json()
+        out.write_bytes(base64.b64decode(data["audio_base64"]))
+        return _word_times(text, data.get("alignment"), _duration(out))
+    body = {"text": text, "model_id": model}
     if st.get("settings"):
         body["voice_settings"] = st["settings"]
     if prev:
@@ -323,7 +349,7 @@ def _reusable(out: Path, chapters: list, voice_id: str, only: set[int]) -> dict[
         old_t = json.loads((out / "timings.json").read_text(encoding="utf-8"))["chapters"]
     except (OSError, ValueError, KeyError):
         return {}
-    if old.get("voice_id") != voice_id or abs(float(old.get("tempo", 1.0) or 1.0) - 1.0) > 0.001:
+    if old.get("voice_id") != voice_id or old.get("model", "eleven_multilingual_v2") != _model() or abs(float(old.get("tempo", 1.0) or 1.0) - 1.0) > 0.001:
         return {}
     # Match by text, wherever the chapter sat last time, so adding or removing a part doesn't re-voice the rest.
     by_sha = {m["text_sha"]: j for j, m in enumerate(old["chapters"]) if m.get("text_sha") and j < len(old_t)}
@@ -386,7 +412,7 @@ def narrate(run: Path, voice: str = "", yes: bool = False, only: set[int] | None
             clock += length
             continue
         _say(f"  Voicing part {i} of {len(chapters)}: {title}")
-        parts = _chunks(text)
+        parts = _chunks(text, DIALOGUE_CHARS if _dialogue(_model()) else CHUNK_CHARS)
         part_files, words, offset = [], [], 0.0
         for j, part in enumerate(parts):
             f = out / f"{i:02d}-{j + 1:02d}.mp3"
@@ -419,17 +445,19 @@ def narrate(run: Path, voice: str = "", yes: bool = False, only: set[int] | None
     return full
 
 
-def voice_test(names: list[str], yes: bool = False) -> Path:
-    """Read the same sample with each voice so you can compare them side by side."""
+def voice_test(names: list[str], yes: bool = False, models: list[str] | None = None) -> Path:
+    """Read the same sample with each voice (and each model, if given) so you can compare them side by side."""
     sample = (_settings().get("test_sample") or "").strip()
     if not sample:
         raise SystemExit("Add a voice: test_sample: paragraph to config/channel.yaml.")
     resolved = [resolve_voice(n) for n in names]
-    _confirm(len(sample) * len(resolved), yes)
+    models = models or [_model()]
+    _confirm(len(sample) * len(resolved) * len(models), yes)
     out = config.RUNS / "voice-tests"
     out.mkdir(parents=True, exist_ok=True)
     for name, vid in resolved:
-        f = out / f"{config.slugify(name)}.mp3"
-        _say(f"  {name} -> {f.name}")
-        _speak(vid, sample, f)  # timings unused here
+        for m in models:
+            f = out / (f"{config.slugify(name)}-{m}.mp3" if len(models) > 1 else f"{config.slugify(name)}.mp3")
+            _say(f"  {name} ({m}) -> {f.name}")
+            _speak(vid, sample, f, model=m)  # timings unused here
     return out
