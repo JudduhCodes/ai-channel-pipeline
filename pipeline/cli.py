@@ -47,6 +47,7 @@ def main() -> None:
     v.add_argument("run", type=Path, help="The run folder that holds script.md")
     v.add_argument("--voice", default="", help="Voice name; defaults to voice: name: in channel.yaml")
     v.add_argument("--yes", action="store_true", help="Skip the quota confirmation")
+    v.add_argument("--only", default="", help="Re-voice only these parts, e.g. 3,4 (the rest keep last time's narration)")
     v.add_argument("--tempo", type=float, default=0.0,
                    help="Speed up or slow down the existing narration (e.g. 1.1) without using ElevenLabs again")
 
@@ -98,7 +99,8 @@ def main() -> None:
             out = voice.retime(a.run, a.tempo)
             print(f"Narration re-timed: {out}. Listen to a minute of it to check it still sounds natural.")
         else:
-            out = voice.narrate(a.run, a.voice, a.yes)
+            only = {int(x) for x in a.only.replace(" ", "").split(",") if x}
+            out = voice.narrate(a.run, a.voice, a.yes, only)
             print(f"Narration written to {out}. Listen through before the edit.")
         return
     if a.cmd == "clip":

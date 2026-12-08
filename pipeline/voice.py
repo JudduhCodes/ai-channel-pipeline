@@ -10,6 +10,7 @@ Settings live under `voice:` in config/channel.yaml. The API key goes in .env.
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import os
 import re
@@ -309,22 +310,69 @@ def retime(run: Path, tempo: float) -> Path:
     return out / "narration.mp3"
 
 
-def narrate(run: Path, voice: str = "", yes: bool = False) -> Path:
+def _sha(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+
+
+def _reusable(out: Path, chapters: list, voice_id: str, only: set[int]) -> dict[int, dict]:
+    """Chapters whose narration from last time can be kept: same text (or not listed in --only), same voice."""
+    try:
+        old = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+        old_t = json.loads((out / "timings.json").read_text(encoding="utf-8"))["chapters"]
+    except (OSError, ValueError, KeyError):
+        return {}
+    if old.get("voice_id") != voice_id or abs(float(old.get("tempo", 1.0) or 1.0) - 1.0) > 0.001:
+        return {}
+    keep = {}
+    for i, (_, text) in enumerate(chapters, 1):
+        if i > len(old["chapters"]) or i > len(old_t):
+            continue
+        m = old["chapters"][i - 1]
+        if not (out / m["file"]).exists():
+            continue
+        same = m.get("text_sha") == _sha(text) if m.get("text_sha") else (bool(only) and i not in only)
+        if same:
+            keep[i] = {"file": out / m["file"], "words": old_t[i - 1]["words"]}
+    return keep
+
+
+def narrate(run: Path, voice: str = "", yes: bool = False, only: set[int] | None = None) -> Path:
     script = (run / "script.md").read_text(encoding="utf-8")
     chapters = narration_chapters(script)
     if not chapters:
         raise SystemExit("No narration found in script.md.")
     name, voice_id = resolve_voice(voice)
-    total = sum(len(t) for _, t in chapters)
-    _confirm(total, yes)
-
     out = run / "narration"
     out.mkdir(exist_ok=True)
+    keep = _reusable(out, chapters, voice_id, only or set())
+    if keep:
+        _say(f"  Keeping the narration for unchanged part(s) {', '.join(str(i) for i in sorted(keep))}; "
+             "only the changed parts use ElevenLabs.")
+    total = sum(len(t) for i, (_, t) in enumerate(chapters, 1) if i not in keep)
+    if total == 0:
+        raise SystemExit("Nothing changed in the script since the last narration.")
+    _confirm(total, yes)
+    for i, k in keep.items():  # move kept chapters aside so the new files can't overwrite them mid-run
+        tmp = out / f"keep-{i:02d}.mp3"
+        k["file"].replace(tmp)
+        k["file"] = tmp
     (out / "narration.txt").write_text(
         "\n\n".join(f"## {t}\n\n{x}" for t, x in chapters), encoding="utf-8")
     chapter_files, manifest, timings = [], [], []
     clock = 0.0
     for i, (title, text) in enumerate(chapters, 1):
+        chapter_file = out / f"chapter-{i:02d}.mp3"
+        if i in keep:
+            _say(f"  Keeping part {i} of {len(chapters)}: {title}")
+            keep[i]["file"].replace(chapter_file)
+            words = keep[i]["words"]
+            chapter_files.append(chapter_file)
+            length = _duration(chapter_file)
+            manifest.append({"chapter": i, "title": title, "file": chapter_file.name, "characters": len(text),
+                             "text_sha": _sha(text), "start": round(clock, 3), "seconds": round(length, 3)})
+            timings.append({"title": title, "start": round(clock, 3), "seconds": round(length, 3), "words": words})
+            clock += length
+            continue
         _say(f"  Voicing part {i} of {len(chapters)}: {title}")
         parts = _chunks(text)
         part_files, words, offset = [], [], 0.0
@@ -336,14 +384,13 @@ def narrate(run: Path, voice: str = "", yes: bool = False) -> Path:
                 words.append([w, round(offset + t, 3)])
             offset += _duration(f)
             part_files.append(f)
-        chapter_file = out / f"chapter-{i:02d}.mp3"
         _join(part_files, chapter_file)
         for f in part_files:
             f.unlink()
         chapter_files.append(chapter_file)
         length = _duration(chapter_file)
         manifest.append({"chapter": i, "title": title, "file": chapter_file.name, "characters": len(text),
-                         "start": round(clock, 3), "seconds": round(length, 3)})
+                         "text_sha": _sha(text), "start": round(clock, 3), "seconds": round(length, 3)})
         timings.append({"title": title, "start": round(clock, 3), "seconds": round(length, 3), "words": words})
         clock += length
     full = out / "narration.mp3"
