@@ -123,6 +123,8 @@ def parse_script(script: str) -> list[dict]:
             continue
         if s.startswith("#") or re.fullmatch(r"[-*_=\s]{3,}", s):
             continue                                  # headings and --- dividers aren't spoken
+        if s.startswith("|") or re.match(r"^\W*word budget", s, re.I):
+            continue                                  # planning tables and notes aren't spoken
         s = re.sub(r"\*\*|__|\*|`", "", s)          # markdown emphasis
         s = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", s)  # links -> their text
         chapters[-1]["lines"].append(s)
@@ -323,16 +325,19 @@ def _reusable(out: Path, chapters: list, voice_id: str, only: set[int]) -> dict[
         return {}
     if old.get("voice_id") != voice_id or abs(float(old.get("tempo", 1.0) or 1.0) - 1.0) > 0.001:
         return {}
-    keep = {}
+    # Match by text, wherever the chapter sat last time, so adding or removing a part doesn't re-voice the rest.
+    by_sha = {m["text_sha"]: j for j, m in enumerate(old["chapters"]) if m.get("text_sha") and j < len(old_t)}
+    keep, used = {}, set()
     for i, (_, text) in enumerate(chapters, 1):
-        if i > len(old["chapters"]) or i > len(old_t):
+        j = by_sha.get(_sha(text))
+        if j is None and i - 1 < min(len(old["chapters"]), len(old_t)):
+            m = old["chapters"][i - 1]
+            if not m.get("text_sha") and only and i not in only:
+                j = i - 1                              # older narration without fingerprints: trust --only
+        if j is None or j in used or not (out / old["chapters"][j]["file"]).exists():
             continue
-        m = old["chapters"][i - 1]
-        if not (out / m["file"]).exists():
-            continue
-        same = m.get("text_sha") == _sha(text) if m.get("text_sha") else (bool(only) and i not in only)
-        if same:
-            keep[i] = {"file": out / m["file"], "words": old_t[i - 1]["words"]}
+        used.add(j)
+        keep[i] = {"file": out / old["chapters"][j]["file"], "words": old_t[j]["words"]}
     return keep
 
 
@@ -350,8 +355,15 @@ def narrate(run: Path, voice: str = "", yes: bool = False, only: set[int] | None
              "only the changed parts use ElevenLabs.")
     total = sum(len(t) for i, (_, t) in enumerate(chapters, 1) if i not in keep)
     if total == 0:
-        raise SystemExit("Nothing changed in the script since the last narration.")
-    _confirm(total, yes)
+        try:
+            before = len(json.loads((out / "manifest.json").read_text(encoding="utf-8"))["chapters"])
+        except (OSError, ValueError, KeyError):
+            before = -1
+        if before == len(chapters):
+            raise SystemExit("Nothing changed in the script since the last narration.")
+        _say("  Only parts were removed or moved, so nothing new needs ElevenLabs. Rebuilding the narration file.")
+    else:
+        _confirm(total, yes)
     for i, k in keep.items():  # move kept chapters aside so the new files can't overwrite them mid-run
         tmp = out / f"keep-{i:02d}.mp3"
         k["file"].replace(tmp)

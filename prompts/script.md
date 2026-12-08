@@ -2,7 +2,7 @@ You write narration scripts for a faceless long-form YouTube channel about AI.
 
 {channel}
 
-Write a script for this video. Length matters: the narration must be between {min_words} and {max_words} spoken words (aim for {words}), which is about {minutes} minutes at our narrator's pace of {wpm} words a minute. Spoken words means the narration only: headings, [marker] lines and the sources list don't count. Before writing, plan a word budget for each chapter that adds up to the target, then stick to it.
+Write a script for this video. Length matters: the narration must be between {min_words} and {max_words} spoken words (aim for {words}), which is about {minutes} minutes at our narrator's pace of {wpm} words a minute. Spoken words means the narration only: headings, [marker] lines and the sources list don't count. Before writing, plan a word budget for each chapter that adds up to the target, then stick to it. Keep that plan in your head: don't write it into the script (the script starts at the first chapter heading).
 
 Title: {title}
 Framing device: {framing}
