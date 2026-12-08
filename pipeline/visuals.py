@@ -10,6 +10,7 @@ Graphics are drawn by the Remotion project in video/. Needs Node.js (see README)
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -705,7 +706,23 @@ def render(run: Path, draft: bool = False, plan_only: bool = False, browser: str
     if browser:
         cmd += [f"--browser-executable={browser}"]
     _say("Rendering the video. A full render can take 10 to 30 minutes on a laptop.")
-    subprocess.run(cmd, cwd=VIDEO_PROJECT, check=True)
+    # Remotion's temp files go in a folder of our own (outside OneDrive and Windows' temp clean-up), and a
+    # render that dies on a missing temp file (seen twice on Dec 7: "remotion-audio-mixing ... No such file")
+    # is tried once more by itself.
+    tmp = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "ai-channel-render-tmp"
+    env = dict(os.environ)
+    for attempt in (1, 2):
+        shutil.rmtree(tmp, ignore_errors=True)
+        tmp.mkdir(parents=True, exist_ok=True)
+        env.update(TEMP=str(tmp), TMP=str(tmp), TMPDIR=str(tmp))
+        try:
+            subprocess.run(cmd, cwd=VIDEO_PROJECT, check=True, env=env)
+            break
+        except subprocess.CalledProcessError:
+            if attempt == 2:
+                raise
+            _say("\nThe render stopped on a temporary-file error. Trying once more (this starts the render over)...\n")
+    shutil.rmtree(tmp, ignore_errors=True)
     total = plan["duration"] + plan.get("intro", 0) + plan.get("outro", 0)
     tracks = music.pick(run, total)
     if tracks:
