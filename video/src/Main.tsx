@@ -53,7 +53,7 @@ const Video: React.FC<Scenes> = (props) => {
         const frames = Math.max(1, f(o.end) - f(o.start));
         return (
           <Sequence key={i} from={f(o.start)} durationInFrames={frames} layout="none">
-            <AbsoluteFill>
+            <PushIn frames={frames} on={!(o.kind === "scene" || o.kind === "soundbite" || o.kind === "demo")}>
               {o.kind === "quote" ? <QuoteCard speaker={o.speaker} role={o.role} text={o.text} source={o.source} frames={frames} /> : null}
               {o.kind === "chart" ? <ChartCard spec={o.chart} frames={frames} /> : null}
               {o.kind === "key" ? <KeyCallout text={o.text} frames={frames} /> : null}
@@ -62,7 +62,7 @@ const Video: React.FC<Scenes> = (props) => {
               {o.kind === "soundbite" ? <Soundbite src={o.src} speaker={o.speaker} role={o.role} text={o.text} source={o.source} frames={frames} /> : null}
               {o.kind === "article" ? <ArticleCard outlet={o.outlet} headline={o.headline} date={o.date} highlight={o.highlight} source={o.source} frames={frames} /> : null}
               {o.kind === "demo" ? (o.demo ? <DemoReplay demo={o.demo} frames={frames} /> : <DemoCard text={o.text} frames={frames} />) : null}
-            </AbsoluteFill>
+            </PushIn>
           </Sequence>
         );
       })}
@@ -86,6 +86,13 @@ const Video: React.FC<Scenes> = (props) => {
 };
 
 // The title intro plays first; everything timed to the narration starts after it.
+// Every held card drifts closer, slowly (4% over its whole time on screen), so nothing sits dead still.
+const PushIn: React.FC<{ frames: number; on: boolean; children: React.ReactNode }> = ({ frames, on, children }) => {
+  const frame = useCurrentFrame();
+  const s = on ? 1 + 0.04 * Math.min(1, frame / Math.max(1, frames)) : 1;
+  return <AbsoluteFill style={on ? { transform: `scale(${s})` } : undefined}>{children}</AbsoluteFill>;
+};
+
 export const Main: React.FC<Scenes> = (props) => {
   const { fps } = useVideoConfig();
   const intro = Math.round((props.intro ?? 0) * fps);

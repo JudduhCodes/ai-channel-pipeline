@@ -134,10 +134,35 @@ def review(plan: dict) -> list[tuple[float, str]]:
     return sorted(found)
 
 
+FOOTAGE_MAX = 0.15  # JD's target (Dec 8): about 90% motion graphics, 10% stock footage
+
+
+def mix(plan: dict) -> dict:
+    """Share of screen time: graphics (incl. clips and chapter cards), stock footage, nothing but subtitles."""
+    end = plan["duration"]
+    graphics = sorted([(o["start"], min(o["end"], end)) for o in plan["overlays"]]
+                      + [(c["start"], c["start"] + c.get("card", 2.5)) for c in plan["chapters"] if c["number"] > 0])
+    covered, t = 0.0, 0.0
+    for a, b in graphics:
+        a = max(a, t)
+        if b > a:
+            covered += b - a
+            t = b
+    footage = sum(max(0.0, min(b["end"], end) - b["start"]) for b in plan.get("broll", []))
+    empty = sum(b - a for a, b in free_gaps(plan))
+    return {"graphics": covered / end, "footage": footage / end, "empty": empty / end}
+
+
 def report(plan: dict) -> str:
     issues = review(plan)
+    m = mix(plan)
+    share = (f"Screen time: {m['graphics']:.0%} graphics, {m['footage']:.0%} stock footage, "
+             f"{m['empty']:.0%} subtitles only (target: about 90 / 10 / 0).\n")
+    if m["footage"] > FOOTAGE_MAX:
+        issues = issues + [(0.0, f"stock footage is {m['footage']:.0%} of the video (target about 10%): "
+                                 "the script needs more [SCENE] markers where the footage is")]
     if not issues:
-        return "All checks passed: captions, quotes, graphics and pacing look right.\n"
+        return share + "All checks passed: captions, quotes, graphics and pacing look right.\n"
     lines = [f"{len(issues)} thing{'s' if len(issues) != 1 else ''} to look at (times are as YouTube shows them):"]
     lines += [f"  {_clock(t)}  {msg}" for t, msg in issues]
-    return "\n".join(lines) + "\n"
+    return share + "\n".join(lines) + "\n"

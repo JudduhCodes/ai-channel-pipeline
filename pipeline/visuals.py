@@ -588,6 +588,24 @@ def build_plan(run: Path) -> dict:
     return plan
 
 
+# JD (Dec 8): motion graphics about 90% of the screen time, stock footage about 10%. So a graphic stays up
+# until the next one arrives (its scene keeps moving while it holds), and footage only fills what's left.
+HOLD_EXTRA = {"key": 4.0}   # a keyword shouldn't sit on screen much longer than it takes to read
+HOLD_EXTRA_DEFAULT = 12.0
+
+
+def _hold_graphics(plan: dict) -> None:
+    spans = checks.busy_spans(plan)
+    for o in sorted(plan["overlays"], key=lambda x: x["start"]):
+        if o["kind"] not in HOLDABLE:
+            continue
+        nxt = min([a for a, _, item in spans if a >= o["end"] - 0.01 and item is not o] + [plan["duration"]])
+        extra = min(nxt - o["end"], HOLD_EXTRA.get(o["kind"], HOLD_EXTRA_DEFAULT))
+        if extra > 0.05:
+            o["end"] = round(o["end"] + extra, 3)
+            spans = checks.busy_spans(plan)
+
+
 HOLD_MAX = 6.0  # an empty stretch shorter than this keeps the graphic before it on screen instead (JD, Dec 7)
 HOLDABLE = {"key", "scene", "chart", "quote", "post", "article", "demo"}
 
@@ -657,12 +675,14 @@ def render(run: Path, draft: bool = False, plan_only: bool = False, browser: str
         _say("Re-planning with the same charts and footage...")
         old_clips = json.loads(old.read_text(encoding="utf-8")).get("broll", [])
         plan = build_plan(run)
+        _hold_graphics(plan)
         broll.keep_old(plan, old_clips, public)
         if footage and broll.available():  # new empty stretches (new timing, new graphics) get footage too
             broll.add_broll(plan, public)
     else:
         _say("Planning the visuals...")
         plan = build_plan(run)
+        _hold_graphics(plan)
         plan["broll"] = []
         if footage and broll.available():
             broll.add_broll(plan, public)

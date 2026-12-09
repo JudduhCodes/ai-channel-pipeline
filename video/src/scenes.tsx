@@ -18,6 +18,9 @@ export const Icon: React.FC<{ name: string; size: number; color: string; width?:
     strokeLinejoin="round" style={style} dangerouslySetInnerHTML={{ __html: ICONS[name] ?? ICONS["question"] }} />
 );
 
+// Idle motion while a scene holds (JD, Dec 8: graphics stay up longer, so they must keep moving, calmly).
+const pulse = (frame: number, period = 60, lo = 0.6, hi = 1) => lo + (hi - lo) * (0.5 + 0.5 * Math.sin((frame / period) * Math.PI * 2));
+
 const title = (t: Theme, size: number, color?: string): React.CSSProperties => ({
   fontFamily: t.display, fontWeight: 700, fontSize: size, lineHeight: 1, textTransform: "uppercase", letterSpacing: 2, color: color ?? t.text,
 });
@@ -55,7 +58,8 @@ const GridScene: React.FC<{ spec: SceneSpec }> = ({ spec }) => {
         {Array.from({ length: total }, (_, i) => {
           const p = interpolate(frame, [(i / total) * appear, (i / total) * appear + 6], [0, 1], clamp);
           const on = i < lit;
-          const glow = on ? interpolate(frame, [light + (i / Math.max(lit, 1)) * 10, light + (i / Math.max(lit, 1)) * 10 + 8], [0, 1], clamp) : 0;
+          const glow = on ? interpolate(frame, [light + (i / Math.max(lit, 1)) * 10, light + (i / Math.max(lit, 1)) * 10 + 8], [0, 1], clamp)
+            * (frame > light + 30 ? pulse(frame - i * 3, 70, 0.7, 1) : 1) : 0;
           return (
             <div key={i} style={{ width: tile, height: tile, borderRadius: Math.max(2, tile * 0.14), opacity: p,
               border: `1.5px solid ${on && glow > 0.5 ? t.accent : "rgba(108,196,240,0.45)"}`,
@@ -91,7 +95,7 @@ const PeopleScene: React.FC<{ spec: SceneSpec }> = ({ spec }) => {
         {Array.from({ length: total }, (_, i) => {
           const p = interpolate(frame, [8 + i * 2, 16 + i * 2], [0, 1], { ...clamp, easing: ease });
           const on = i < lit;
-          const g = on ? interpolate(frame, [light + i * 2, light + i * 2 + 8], [0, 1], clamp) : 0;
+          const g = on ? interpolate(frame, [light + i * 2, light + i * 2 + 8], [0, 1], clamp) * (frame > light + 30 ? pulse(frame - i * 4, 70, 0.75, 1) : 1) : 0;
           const color = g > 0.5 ? t.accent : "rgba(108,196,240,0.6)";
           return (
             <div key={i} style={{ width: size + 24, display: "flex", justifyContent: "center", opacity: p, transform: `translateY(${(1 - p) * 20}px)` }}>
@@ -109,13 +113,15 @@ const PeopleScene: React.FC<{ spec: SceneSpec }> = ({ spec }) => {
 
 const Node: React.FC<{ item: SceneItem; hi: boolean; mark?: string | null; p: number; size: number }> = ({ item, hi, mark, p, size }) => {
   const t = useTheme();
+  const frame = useCurrentFrame();
+  const breathe = hi ? pulse(frame, 50, 0.55, 1) : 1;
   const ring = hi ? t.accent : t.accent2;
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", width: size * 1.7, opacity: p,
       transform: `translateY(${(1 - p) * 26}px)` }}>
       <div style={{ position: "relative", width: size, height: size, borderRadius: size / 2, border: `2px solid ${ring}`,
         background: hi ? "rgba(229,72,77,0.10)" : "rgba(108,196,240,0.06)", display: "flex", alignItems: "center", justifyContent: "center",
-        boxShadow: `0 0 ${hi ? 40 : 22}px ${ring}${hi ? "66" : "33"}` }}>
+        boxShadow: `0 0 ${hi ? 24 + 36 * breathe : 22}px ${ring}${hi ? "77" : "33"}` }}>
         <Icon name={item.icon} size={size * 0.5} color={hi ? t.text : t.accent2} />
         {hi && mark ? (
           <div style={{ position: "absolute", right: -6, top: -6, width: size * 0.34, height: size * 0.34, borderRadius: size, background: t.accent,
@@ -157,7 +163,8 @@ const RowScene: React.FC<{ spec: SceneSpec; frames: number }> = ({ spec }) => {
                 <div style={{ width: n <= 2 ? 260 : 150, height: size, display: "flex", alignItems: "center", justifyContent: "center" }}>
                   {sep === "arrow" ? (
                     <svg width="100%" height="40" viewBox="0 0 100 40" preserveAspectRatio="none" style={{ overflow: "visible" }}>
-                      <line x1="0" y1="20" x2={92 * link} y2="20" stroke={t.accent2} strokeWidth="2" strokeDasharray="6 6" vectorEffect="non-scaling-stroke" />
+                      <line x1="0" y1="20" x2={92 * link} y2="20" stroke={t.accent2} strokeWidth="2" strokeDasharray="6 6" vectorEffect="non-scaling-stroke"
+                        strokeDashoffset={link > 0.95 ? -frame * 0.6 : 0} />
                       {link > 0.95 ? <path d="M88 12 L98 20 L88 28" fill="none" stroke={t.accent2} strokeWidth="2" vectorEffect="non-scaling-stroke" /> : null}
                     </svg>
                   ) : sep === "vs" ? (
@@ -196,7 +203,7 @@ const StampScene: React.FC<{ spec: SceneSpec }> = ({ spec }) => {
         </div>
       ) : null}
       <div style={{ transform: `scale(${s}) rotate(-5deg)`, opacity: op, border: `8px solid ${t.accent}`, borderRadius: 14, padding: "18px 60px 10px",
-        boxShadow: `0 0 50px ${t.accent}44, inset 0 0 30px ${t.accent}22` }}>
+        boxShadow: `0 0 ${30 + 30 * pulse(frame, 70)}px ${t.accent}44, inset 0 0 30px ${t.accent}22` }}>
         <div style={{ ...title(t, size, t.accent), letterSpacing: 8, textShadow: `0 0 24px ${t.accent}66` }}>{spec.title}</div>
       </div>
       {spec.caption ? <div style={{ ...monoLabel(t, 26, "rgba(232,229,222,0.75)"), marginTop: 60, opacity: interpolate(frame, [land + 6, land + 18], [0, 1], clamp),
@@ -243,6 +250,8 @@ const ShiftScene: React.FC<{ spec: SceneSpec }> = ({ spec }) => {
         ))}
         <line x1={x0} x2={x} y1={720} y2={720} stroke={t.accent} strokeWidth={3} strokeDasharray="10 8" opacity={move > 0 ? 1 : 0} />
         <circle cx={x0} cy={680} r={12} fill="none" stroke={t.accent2} strokeWidth={3} opacity={a} />
+        {land > 0.99 ? <circle cx={x} cy={680} r={14 + ((frame - 64) % 45) * 0.9} fill="none" stroke={t.accent} strokeWidth={2}
+          opacity={Math.max(0, 1 - ((frame - 64) % 45) / 45)} /> : null}
         <circle cx={x} cy={680} r={14} fill={move > 0.02 ? t.accent : t.accent2} opacity={a}
           style={{ filter: `drop-shadow(0 0 ${8 + 10 * land}px ${t.accent})` }} />
       </svg>
@@ -275,7 +284,8 @@ const AnatomyScene: React.FC<{ spec: SceneSpec }> = ({ spec }) => {
       <div style={{ position: "absolute", left: cx - 170, top: cy - 170, width: 340, height: 340, display: "flex", alignItems: "center", justifyContent: "center",
         opacity: obj, transform: `scale(${0.85 + 0.15 * obj})` }}>
         <svg width={340} height={340} style={{ position: "absolute" }}>
-          <circle cx={170} cy={170} r={160} fill="rgba(108,196,240,0.05)" stroke="rgba(108,196,240,0.35)" strokeWidth={2} strokeDasharray="4 8" />
+          <circle cx={170} cy={170} r={160} fill="rgba(108,196,240,0.05)" stroke="rgba(108,196,240,0.35)" strokeWidth={2} strokeDasharray="4 8"
+            transform={`rotate(${frame * 0.4} 170 170)`} />
         </svg>
         <Icon name={center?.icon ?? "question"} size={200} color={t.accent2} width={1.2} style={{ filter: `drop-shadow(0 0 24px ${t.accent2}55)` }} />
       </div>
