@@ -100,6 +100,9 @@ def _icon_names() -> list[str]:
     return re.findall(r'^  "([a-z0-9-]+)":', src, flags=re.M)
 
 
+SCENE_BATCH = 20
+
+
 def _build_scenes(run: Path, requests: list[str], research: str) -> list[Scene]:
     """Turn [SCENE: ...] descriptions into scene specs, reusing last time's if the requests haven't changed."""
     cache = run / "video" / "scene-specs.json"
@@ -110,9 +113,12 @@ def _build_scenes(run: Path, requests: list[str], research: str) -> list[Scene]:
             return [Scene(**s) for s in data["scenes"]]
     icons = _icon_names()
     system = (config.prompt("scenes").replace("{icons}", ", ".join(icons)).replace("{research}", research))
-    request = "\n".join(f"{i + 1}. {r}" for i, r in enumerate(requests))
-    scenes = llm.extract(SceneSet, system, f"Scene requests:\n{request}").scenes
-    scenes = (scenes + [Scene(type="stamp", title=r[:24]) for r in requests[len(scenes):]])[:len(requests)]
+    scenes: list[Scene] = []
+    for k in range(0, len(requests), SCENE_BATCH):  # 60-90 scenes a video: build them in batches so none get cut off
+        part = requests[k:k + SCENE_BATCH]
+        request = "\n".join(f"{i + 1}. {r}" for i, r in enumerate(part))
+        got = llm.extract(SceneSet, system, f"Scene requests:\n{request}").scenes
+        scenes += (got + [Scene(type="stamp", title=r[:24]) for r in part[len(got):]])[:len(part)]
     for s in scenes:  # an icon we don't have would draw as a question mark
         for it in s.items:
             if it.icon not in icons:

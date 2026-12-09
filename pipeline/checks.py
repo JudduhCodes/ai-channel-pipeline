@@ -134,7 +134,7 @@ def review(plan: dict) -> list[tuple[float, str]]:
     return sorted(found)
 
 
-FOOTAGE_MAX = 0.15  # JD's target (Dec 8): about 90% motion graphics, 10% stock footage
+FOOTAGE_MAX = 0.08  # JD's target (Dec 8): 95% motion graphics, 5% stock footage (flag past 8%)
 
 
 def mix(plan: dict) -> dict:
@@ -157,9 +157,9 @@ def report(plan: dict) -> str:
     issues = review(plan)
     m = mix(plan)
     share = (f"Screen time: {m['graphics']:.0%} graphics, {m['footage']:.0%} stock footage, "
-             f"{m['empty']:.0%} subtitles only (target: about 90 / 10 / 0).\n")
+             f"{m['empty']:.0%} subtitles only (target: about 95 / 5 / 0).\n")
     if m["footage"] > FOOTAGE_MAX:
-        issues = issues + [(0.0, f"stock footage is {m['footage']:.0%} of the video (target about 10%): "
+        issues = issues + [(0.0, f"stock footage is {m['footage']:.0%} of the video (target about 5%): "
                                  "the script needs more [SCENE] markers where the footage is")]
     if not issues:
         return share + "All checks passed: captions, quotes, graphics and pacing look right.\n"
