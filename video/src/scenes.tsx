@@ -7,6 +7,7 @@ import { Theme, useTheme } from "./theme";
 import { ICONS } from "./icons";
 import { Sfx, SourceTag, monoLabel, useInOut } from "./components";
 import type { SceneItem, SceneSpec } from "./types";
+import { StoryScene } from "./story";
 
 const ease = Easing.bezier(0.16, 1, 0.3, 1);
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
@@ -426,6 +427,7 @@ export const SceneCard: React.FC<{ spec: SceneSpec; frames: number }> = ({ spec,
       {spec.type === "anatomy" ? <AnatomyScene spec={spec} /> : null}
       {spec.type === "message" ? <MessageScene spec={spec} /> : null}
       {spec.type === "redacted" ? <RedactedScene spec={spec} /> : null}
+      {spec.type === "story" ? <StoryScene spec={spec} frames={frames} /> : null}
       <SourceTag text={spec.source} />
     </AbsoluteFill>
   );

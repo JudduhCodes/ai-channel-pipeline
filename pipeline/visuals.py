@@ -51,9 +51,27 @@ class SceneItem(BaseModel):
     note: str = ""
 
 
+class StoryActor(BaseModel):
+    id: str
+    icon: str
+    label: str = ""
+    note: str = ""
+
+
+class StoryStep(BaseModel):
+    action: Literal["enter", "move", "merge", "split", "send", "transform", "crack", "mark", "grow", "count", "exit"]
+    actors: list[str] = []
+    into: list[str] = []
+    to: str = ""
+    badge: str = ""
+    text: str = ""
+    cue: str = ""
+
+
 class Scene(BaseModel):
-    """An explainer picture of the idea (video/src/scenes.tsx): a count grid, a row of people, a flow, icons or a stamp."""
-    type: Literal["grid", "people", "flow", "icons", "stamp", "shift", "anatomy", "message", "redacted"]
+    """An explainer picture of the idea (video/src/scenes.tsx): a count grid, a row of people, a flow, icons, a stamp,
+    or a story where icons act out what the narrator says (video/src/story.tsx)."""
+    type: Literal["grid", "people", "flow", "icons", "stamp", "shift", "anatomy", "message", "redacted", "story"]
     title: str = ""
     caption: str = ""
     items: list[SceneItem] = []
@@ -63,6 +81,9 @@ class Scene(BaseModel):
     mark: Optional[str] = None
     sep: Literal["arrow", "vs", "plus", "none"] = "none"
     source: str = ""
+    actors: list[StoryActor] = []
+    steps: list[StoryStep] = []
+    times: list[Optional[float]] = []
 
 
 class SceneSet(BaseModel):
@@ -70,7 +91,8 @@ class SceneSet(BaseModel):
 
 
 SCENE_SECONDS = {"grid": 6.0, "people": 5.5, "flow": 6.5, "icons": 5.5, "stamp": 3.2,
-                 "shift": 5.0, "anatomy": 6.5, "message": 5.5, "redacted": 5.0}
+                 "shift": 5.0, "anatomy": 6.5, "message": 5.5, "redacted": 5.0, "story": 8.0}
+STORY_MIN, STORY_MAX, STORY_TAIL = 5.0, 20.0, 2.5  # a story ends 2.5 s after its last step lands
 
 
 def _icon_names() -> list[str]:
@@ -97,6 +119,17 @@ def _build_scenes(run: Path, requests: list[str], research: str) -> list[Scene]:
                 it.icon = "question"
         if s.mark and s.mark not in icons:
             s.mark = "warning"
+        for a in s.actors:
+            if a.icon not in icons:
+                a.icon = "question"
+        ids = {a.id for a in s.actors}
+        for st in s.steps:
+            if st.badge and st.badge not in icons:
+                st.badge = "warning" if st.action == "mark" else "file"
+            st.actors = [x for x in st.actors if x in ids]
+            st.into = [x for x in st.into if x in ids]
+        if s.type == "story" and (not s.actors or not s.steps):
+            s.type, s.items = "icons", [SceneItem(icon=a.icon, label=a.label) for a in s.actors[:4]] or s.items
     (run / "video").mkdir(exist_ok=True)
     cache.write_text(json.dumps({"requests": requests, "scenes": [s.model_dump() for s in scenes]}, indent=2), encoding="utf-8")
     return scenes
@@ -322,6 +355,41 @@ def _spoken_end(mk: dict, words: list[list], idx: int) -> float | None:
     return None
 
 
+def _story_times(spec: dict, m: dict, start: float) -> float:
+    """Time each story step to the narrator's cue word: fills spec["times"] (seconds from the scene's start)
+    and returns how long the scene should stay up."""
+    words, idx = m.get("words") or [], m.get("idx", 0)
+    spoken = [_norm(w) for w, _ in words]
+    times, pos, last = [], idx, 0.0
+    for st in spec["steps"]:
+        cue = [_norm(w) for w in (st.get("cue") or "").split() if _norm(w)]
+        hit = None
+        if cue:
+            for i in range(pos, len(spoken) - len(cue) + 1):
+                if words[i][1] - start > STORY_MAX:
+                    break
+                if spoken[i:i + len(cue)] == cue:
+                    hit = i
+                    break
+        if hit is None:
+            times.append(None)
+            continue
+        t = max(0.0, words[hit][1] - start)
+        if t < last:
+            t = last + 0.4
+        times.append(round(t, 3))
+        last, pos = t, hit + len(cue)
+    # Steps without a cue word fall between their neighbours (or 1.2 s apart).
+    filled = list(times)
+    for k, t in enumerate(filled):
+        if t is None:
+            prev = filled[k - 1] if k else -0.6
+            nxt = next((x for x in filled[k + 1:] if x is not None), None)
+            filled[k] = round((prev + nxt) / 2 if nxt is not None and nxt - prev > 0.8 else prev + 1.2, 3)
+    spec["times"] = filled
+    return min(STORY_MAX, max(STORY_MIN, (filled[-1] if filled else 0) + STORY_TAIL))
+
+
 def _norm(w: str) -> str:
     return re.sub(r"[^a-z0-9]", "", w.lower())
 
@@ -442,6 +510,8 @@ def build_plan(run: Path) -> dict:
             entry = {**mk, "at": at, "chapter_end": chapter_end}
             if mk["kind"] in ("QUOTE", "CLIP"):
                 entry["spoken_end"] = _spoken_end(mk, words, idx)
+            if mk["kind"] == "SCENE":
+                entry["words"], entry["idx"] = words, idx
             markers.append(entry)
     markers.sort(key=lambda m: m["at"])
 
@@ -479,6 +549,8 @@ def build_plan(run: Path) -> dict:
             scene_i += 1
             item = {"kind": "scene", "scene": spec}
             want = SCENE_SECONDS[spec["type"]] + (0.8 * max(0, len(spec["items"]) - 3) if spec["type"] == "flow" else 0)
+            if spec["type"] == "story":
+                want = _story_times(spec, m, max(m["at"], prev_end + GAP))
         elif m["kind"] == "CHART":
             spec = charts[chart_i].model_dump()
             chart_i += 1
@@ -527,7 +599,7 @@ def build_plan(run: Path) -> dict:
         start = max(m["at"], prev_end + GAP)
         nxt = markers[i + 1]["at"] if i + 1 < len(markers) else float("inf")
         soft_end = nxt - GAP if nxt - GAP >= start + 3.0 else start + 3.0
-        if item["kind"] == "quote":
+        if item["kind"] == "quote" or (item["kind"] == "scene" and item["scene"]["type"] == "story"):
             soft_end = max(soft_end, start + want)  # a quote is never cut off mid-reading; the next graphic waits
         end = min(start + want, soft_end, m["chapter_end"] - GAP)
         if end - start < 1.5:
@@ -586,24 +658,6 @@ def build_plan(run: Path) -> dict:
     }
     _insert_gaps(plan, inserts)
     return plan
-
-
-# JD (Dec 8): motion graphics about 90% of the screen time, stock footage about 10%. So a graphic stays up
-# until the next one arrives (its scene keeps moving while it holds), and footage only fills what's left.
-HOLD_EXTRA = {"key": 4.0}   # a keyword shouldn't sit on screen much longer than it takes to read
-HOLD_EXTRA_DEFAULT = 12.0
-
-
-def _hold_graphics(plan: dict) -> None:
-    spans = checks.busy_spans(plan)
-    for o in sorted(plan["overlays"], key=lambda x: x["start"]):
-        if o["kind"] not in HOLDABLE:
-            continue
-        nxt = min([a for a, _, item in spans if a >= o["end"] - 0.01 and item is not o] + [plan["duration"]])
-        extra = min(nxt - o["end"], HOLD_EXTRA.get(o["kind"], HOLD_EXTRA_DEFAULT))
-        if extra > 0.05:
-            o["end"] = round(o["end"] + extra, 3)
-            spans = checks.busy_spans(plan)
 
 
 HOLD_MAX = 6.0  # an empty stretch shorter than this keeps the graphic before it on screen instead (JD, Dec 7)
@@ -675,14 +729,12 @@ def render(run: Path, draft: bool = False, plan_only: bool = False, browser: str
         _say("Re-planning with the same charts and footage...")
         old_clips = json.loads(old.read_text(encoding="utf-8")).get("broll", [])
         plan = build_plan(run)
-        _hold_graphics(plan)
         broll.keep_old(plan, old_clips, public)
         if footage and broll.available():  # new empty stretches (new timing, new graphics) get footage too
             broll.add_broll(plan, public)
     else:
         _say("Planning the visuals...")
         plan = build_plan(run)
-        _hold_graphics(plan)
         plan["broll"] = []
         if footage and broll.available():
             broll.add_broll(plan, public)

@@ -1,0 +1,212 @@
+// Story scenes (JD, Dec 8): the picture acts out what the narrator says, step by step, timed to the words.
+// "Anthropic and OpenAI team up to make MiniDisc" -> two company icons enter, slide together, and MiniDisc pops out.
+// Actors are icon nodes on the evidence desk; each step changes them (enter, move, merge, split, send, transform,
+// crack, mark, grow, count, exit). Same rules as the rest of the look: cyan is data, red is the one thing that
+// matters, calm motion.
+import React from "react";
+import { AbsoluteFill, Easing, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
+import { useTheme } from "./theme";
+import { Sfx, monoLabel } from "./components";
+import { Icon } from "./scenes";
+import type { SceneSpec, StoryActor, StoryStep } from "./types";
+
+const ease = Easing.bezier(0.16, 1, 0.3, 1);
+const STEP = 20; // frames each step takes to play out
+const Y = 500;
+
+const SLOTS: Record<string, [number, number]> = {
+  left: [520, Y], center: [960, Y], right: [1400, Y], "far-left": [300, Y], "far-right": [1620, Y],
+  top: [960, 330], bottom: [960, 690], "top-left": [560, 330], "top-right": [1360, 330],
+  "bottom-left": [560, 690], "bottom-right": [1360, 690],
+};
+
+type S = { x: number; y: number; o: number; s: number; red: boolean; badge?: string; crack: boolean; count?: string;
+  shown: boolean; pinned: boolean; order: number; delay: number };
+type Snap = Record<string, S>;
+
+const ids = (v?: string | string[]) => (Array.isArray(v) ? v : (v ?? "").split(",")).map((x) => x.trim()).filter(Boolean);
+
+// Where everyone stands after each step.
+const plan = (actors: StoryActor[], steps: StoryStep[]) => {
+  let order = 0;
+  const first: Snap = {};
+  for (const a of actors) first[a.id] = { x: 960, y: Y, o: 0, s: 0.6, red: false, crack: false, shown: false, pinned: false, order: 0, delay: 0 };
+  const snaps: Snap[] = [first];
+  const sends: { from: string; to: string; step: number; icon?: string }[] = [];
+  const layout = (snap: Snap) => {
+    const row = Object.entries(snap).filter(([, st]) => st.shown && !st.pinned).sort((a, b) => a[1].order - b[1].order);
+    const n = row.length;
+    const gap = n <= 1 ? 0 : Math.min(460, 1320 / (n - 1));
+    row.forEach(([, st], i) => { st.x = 960 + (i - (n - 1) / 2) * gap; st.y = Y; });
+  };
+  const show = (st: S, delay = 0) => { if (!st.shown) st.order = ++order; st.shown = true; st.o = 1; st.s = 1; st.delay = delay; };
+  steps.forEach((step, k) => {
+    const prev = snaps[snaps.length - 1];
+    const snap: Snap = {};
+    for (const [id, st] of Object.entries(prev)) snap[id] = { ...st, delay: 0 };
+    const who = ids(step.actors).filter((id) => snap[id]);
+    const into = ids(step.into).filter((id) => snap[id]);
+    const slot = step.to && SLOTS[step.to] ? SLOTS[step.to] : null;
+    switch (step.action) {
+      case "enter":
+        who.forEach((id, i) => { show(snap[id], i * 4); if (slot) { snap[id].pinned = true; [snap[id].x, snap[id].y] = slot; } });
+        break;
+      case "move":
+        who.forEach((id) => { if (slot) { snap[id].pinned = true; [snap[id].x, snap[id].y] = slot; } });
+        break;
+      case "merge": {
+        const pts = who.map((id) => prev[id]).filter((st) => st.shown);
+        const cx = slot ? slot[0] : pts.length ? pts.reduce((a, st) => a + st.x, 0) / pts.length : 960;
+        const cy = slot ? slot[1] : Y;
+        who.forEach((id) => { Object.assign(snap[id], { x: cx, y: cy, o: 0, s: 0.5, shown: false }); });
+        into.forEach((id) => { show(snap[id], 10); Object.assign(snap[id], { x: cx, y: cy, pinned: !!slot || true }); });
+        break;
+      }
+      case "split": {
+        const src = who[0] ? prev[who[0]] : undefined;
+        if (who[0]) Object.assign(snap[who[0]], { o: 0, s: 0.6, shown: false });
+        into.forEach((id, i) => { show(snap[id], 4 + i * 4); if (src) { snap[id].x = src.x; snap[id].y = src.y; } snap[id].pinned = false; });
+        break;
+      }
+      case "transform": {
+        const src = who[0] ? prev[who[0]] : undefined;
+        if (who[0]) Object.assign(snap[who[0]], { o: 0, s: 0.7, shown: false });
+        into.forEach((id) => { show(snap[id], 8); if (src) Object.assign(snap[id], { x: src.x, y: src.y, pinned: src.pinned, order: src.order }); });
+        break;
+      }
+      case "send":
+        if (who[0] && into[0]) sends.push({ from: who[0], to: into[0], step: k, icon: step.badge || undefined });
+        break;
+      case "crack": who.forEach((id) => { snap[id].crack = true; snap[id].red = true; }); break;
+      case "mark": who.forEach((id) => { snap[id].badge = step.badge || "check"; if (["x", "warning"].includes(step.badge ?? "")) snap[id].red = true; }); break;
+      case "grow": who.forEach((id) => { snap[id].s = 1.3; snap[id].red = true; }); break;
+      case "count": who.forEach((id) => { snap[id].count = step.text; }); break;
+      case "exit": who.forEach((id) => { Object.assign(snap[id], { o: 0, s: 0.8, y: snap[id].y + 60, shown: false }); }); break;
+    }
+    // Anything merged or transformed into a spot stays there; everyone else spreads evenly across the row.
+    if (step.action === "merge" && !slot) into.forEach((id) => { snap[id].pinned = false; });
+    layout(snap);
+    snaps.push(snap);
+  });
+  return { snaps, sends };
+};
+
+const lerp = (a: number, b: number, p: number) => a + (b - a) * p;
+
+export const StoryScene: React.FC<{ spec: SceneSpec; frames: number }> = ({ spec, frames }) => {
+  const t = useTheme();
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const actors = spec.actors ?? [];
+  const steps = spec.steps ?? [];
+  const { snaps, sends } = React.useMemo(() => plan(actors, steps), [JSON.stringify(actors), JSON.stringify(steps)]);
+  // When each step starts: the planner's times (from the narrator's words), else evenly spread.
+  const at = steps.map((_, k) => {
+    const sec = spec.times?.[k];
+    return sec !== undefined && sec !== null ? Math.round(sec * fps) : Math.round(8 + (k * Math.max(24, frames - 50)) / Math.max(1, steps.length));
+  });
+  const stepNow = at.filter((f) => f <= frame).length - 1; // -1 = before the first step
+  const n = actors.length;
+  const size = n <= 3 ? 180 : n <= 5 ? 150 : 120;
+  const head = interpolate(frame, [0, 14], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: ease });
+  const caption = [...steps.slice(0, stepNow + 1)].reverse().find((s) => s.text && s.action !== "count")?.text;
+  const capStep = steps.slice(0, stepNow + 1).map((s, k) => (s.text && s.action !== "count" ? k : -1)).filter((k) => k >= 0).pop() ?? -1;
+
+  const stateOf = (id: string): S => {
+    if (stepNow < 0) return snaps[0][id];
+    const a = snaps[stepNow][id], b = snaps[stepNow + 1][id];
+    const p = interpolate(frame, [at[stepNow] + b.delay, at[stepNow] + b.delay + STEP], [0, 1],
+      { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: ease });
+    return { ...b, x: lerp(a.x, b.x, p), y: lerp(a.y, b.y, p), o: lerp(a.o, b.o, p), s: lerp(a.s, b.s, p),
+      red: p > 0.5 ? b.red : a.red, crack: p > 0.3 ? b.crack : a.crack, badge: p > 0.5 ? b.badge : a.badge };
+  };
+  const posAt = (id: string, k: number) => snaps[k + 1][id];
+
+  return (
+    <AbsoluteFill>
+      {steps.map((s, k) => {
+        const name = s.action === "enter" || s.action === "split" ? "blip" : s.action === "crack" || s.action === "grow" || (s.action === "mark" && s.badge !== "check")
+          ? "thud" : s.action === "mark" ? "check" : s.action === "exit" ? "swish-out" : "whoosh";
+        return <Sfx key={k} name={name} at={at[k]} volume={name === "thud" ? 0.35 : 0.25} />;
+      })}
+      {steps.map((s, k) => (s.action === "merge" || s.action === "transform") ? <Sfx key={`m${k}`} name="thud" at={at[k] + 12} volume={0.3} /> : null)}
+      {spec.title ? <div style={{ position: "absolute", top: 120, width: "100%", textAlign: "center", opacity: head,
+        fontFamily: t.display, fontWeight: 700, fontSize: 70, textTransform: "uppercase", letterSpacing: 2, color: t.text }}>{spec.title}</div> : null}
+
+      {/* things sent from one actor to another: a dashed path, and a token travelling along it */}
+      <svg width={1920} height={1080} style={{ position: "absolute", inset: 0 }}>
+        {sends.map((sd, i) => {
+          if (stepNow < sd.step) return null;
+          const a = posAt(sd.from, sd.step), b = posAt(sd.to, sd.step);
+          if (!a || !b) return null;
+          const p = interpolate(frame, [at[sd.step], at[sd.step] + 26], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.inOut(Easing.cubic) });
+          const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
+          const r = size / 2 + 14;
+          const x1 = a.x + (dx / len) * r, y1 = a.y + (dy / len) * r, x2 = b.x - (dx / len) * r, y2 = b.y - (dy / len) * r;
+          return (
+            <g key={i}>
+              <line x1={x1} y1={y1} x2={lerp(x1, x2, p)} y2={lerp(y1, y2, p)} stroke={t.accent2} strokeWidth={2.5} strokeDasharray="8 8"
+                strokeDashoffset={-frame * 0.8} opacity={p >= 1 ? 0.55 : 0.9} />
+            </g>
+          );
+        })}
+      </svg>
+      {sends.map((sd, i) => {
+        if (stepNow < sd.step) return null;
+        const a = posAt(sd.from, sd.step), b = posAt(sd.to, sd.step);
+        if (!a || !b) return null;
+        const p = interpolate(frame, [at[sd.step], at[sd.step] + 26], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.inOut(Easing.cubic) });
+        if (p >= 1) return null;
+        return (
+          <div key={i} style={{ position: "absolute", left: lerp(a.x, b.x, p) - 34, top: lerp(a.y, b.y, p) - 34, width: 68, height: 68, borderRadius: 34,
+            background: "rgba(14,16,18,0.9)", border: `2px solid ${t.accent2}`, display: "flex", alignItems: "center", justifyContent: "center",
+            boxShadow: `0 0 24px ${t.accent2}88` }}>
+            <Icon name={sd.icon ?? "document"} size={36} color={t.accent2} />
+          </div>
+        );
+      })}
+
+      {actors.map((actor) => {
+        const st = stateOf(actor.id);
+        if (st.o <= 0.01) return null;
+        const ring = st.red ? t.accent : t.accent2;
+        const crackAt = steps.findIndex((s, k) => s.action === "crack" && ids(s.actors).includes(actor.id) && k <= stepNow);
+        const shake = crackAt >= 0 ? Math.sin((frame - at[crackAt]) * 1.9) * Math.max(0, 10 - (frame - at[crackAt]) * 0.6) : 0;
+        const breathe = st.red ? 0.6 + 0.4 * (0.5 + 0.5 * Math.sin(frame / 8)) : 1;
+        return (
+          <div key={actor.id} style={{ position: "absolute", left: st.x - size + shake, top: st.y - size / 2, width: size * 2, opacity: st.o,
+            transform: `scale(${st.s})`, display: "flex", flexDirection: "column", alignItems: "center" }}>
+            <div style={{ position: "relative", width: size, height: size, borderRadius: size, border: `2.5px solid ${ring}`,
+              background: st.red ? "rgba(229,72,77,0.12)" : "rgba(108,196,240,0.07)", display: "flex", alignItems: "center", justifyContent: "center",
+              boxShadow: `0 0 ${st.red ? 30 + 30 * breathe : 24}px ${ring}${st.red ? "77" : "33"}` }}>
+              <Icon name={actor.icon} size={size * 0.5} color={st.red ? t.text : t.accent2} />
+              {st.crack ? (
+                <svg width={size} height={size} viewBox="0 0 100 100" style={{ position: "absolute", inset: 0 }}>
+                  <path d="M52 4 L44 30 L58 44 L42 64 L56 78 L48 96" fill="none" stroke={t.accent} strokeWidth={3.5} strokeLinejoin="round"
+                    style={{ filter: `drop-shadow(0 0 6px ${t.accent})` }} />
+                </svg>
+              ) : null}
+              {st.badge ? (
+                <div style={{ position: "absolute", right: -8, top: -8, width: size * 0.34, height: size * 0.34, borderRadius: size,
+                  background: st.badge === "check" || st.badge === "lock" ? t.accent2 : t.accent, display: "flex", alignItems: "center", justifyContent: "center",
+                  boxShadow: `0 0 20px ${st.badge === "check" || st.badge === "lock" ? t.accent2 : t.accent}` }}>
+                  <Icon name={st.badge} size={size * 0.2} color="#0E1012" width={2.6} />
+                </div>
+              ) : null}
+            </div>
+            <div style={{ fontFamily: t.display, fontWeight: 700, fontSize: Math.max(30, size * 0.24), textTransform: "uppercase", letterSpacing: 1.5,
+              color: st.red ? t.text : "rgba(232,229,222,0.92)", marginTop: 22, textAlign: "center", lineHeight: 1 }}>{actor.label}</div>
+            {st.count ? <div style={{ fontFamily: t.display, fontWeight: 700, fontSize: size * 0.4, color: t.accent, marginTop: 8,
+              textShadow: `0 0 24px ${t.accent}77` }}>{st.count}</div> : null}
+            {actor.note && !st.count ? <div style={{ ...monoLabel(t, 19, t.muted), marginTop: 10, textAlign: "center" }}>{actor.note}</div> : null}
+          </div>
+        );
+      })}
+
+      {caption ? (
+        <div style={{ ...monoLabel(t, 26, "rgba(232,229,222,0.78)"), position: "absolute", bottom: 150, width: "100%", textAlign: "center",
+          opacity: interpolate(frame, [at[capStep] + 6, at[capStep] + 18], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) }}>{caption}</div>
+      ) : null}
+    </AbsoluteFill>
+  );
+};

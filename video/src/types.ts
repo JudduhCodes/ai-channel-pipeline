@@ -18,8 +18,21 @@ export type ChartSpec = {
 
 // An explainer scene: a picture of the idea, not a chart (video/src/scenes.tsx).
 export type SceneItem = { icon: string; label: string; note?: string };
+export type StoryActor = { id: string; icon: string; label: string; note?: string };
+export type StoryStep = {
+  action: "enter" | "move" | "merge" | "split" | "send" | "transform" | "crack" | "mark" | "grow" | "count" | "exit";
+  actors?: string[]; // ids of the actors that act
+  into?: string[]; // merge/split/transform: the new actor(s); send: who receives
+  to?: string; // a spot: left, center, right, far-left, far-right, top, bottom, top-left, top-right, bottom-left, bottom-right
+  badge?: string; // mark: the badge icon; send: the icon that travels
+  text?: string; // a caption line from this step on (count: the number shown)
+  cue?: string; // the narrator's word this step lands on
+};
 export type SceneSpec = {
-  type: "grid" | "people" | "flow" | "icons" | "stamp" | "shift" | "anatomy" | "message" | "redacted";
+  type: "grid" | "people" | "flow" | "icons" | "stamp" | "shift" | "anatomy" | "message" | "redacted" | "story";
+  actors?: StoryActor[];
+  steps?: StoryStep[];
+  times?: (number | null)[]; // story: seconds from the scene's start when each step lands (from the cue words)
   title?: string;
   caption?: string;
   items?: SceneItem[];
