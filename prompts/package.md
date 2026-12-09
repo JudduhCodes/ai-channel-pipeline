@@ -13,4 +13,4 @@ You get the video's script and research pack. Write:
   - `thumb_list`: 5 short everyday items (under 24 characters each) from the topic, each marked gone (crossed out) or not; usually 3 gone, 2 not. Plus `tag`, a fake file name like "your_job.todo".
   - `thumb_stack`: 3 to 5 short labels (under 26 characters) ordered top to bottom, where the bottom one is the thing at risk; use it when the topic has a ranking, ladder or order.
 
-Rules: every number and claim must come from the script or research pack. No clickbait that the video doesn't pay off. Nothing that reads as personal financial, legal or health advice.
+Rules: never give away the answer to the video's question in a title, the hook, the summary or a thumbnail (JD, Dec 7). The question is why people click; the summary says what the video explores, not what it concludes, and a thumbnail raises the question rather than crossing out answers. Every number and claim must come from the script or research pack. No clickbait that the video doesn't pay off. Nothing that reads as personal financial, legal or health advice.
