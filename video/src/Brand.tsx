@@ -1,7 +1,8 @@
 // Channel art in the Evidence look: the profile picture and the YouTube banner.
 // Render with: npx remotion still src/index.ts ChannelIcon out/icon.png   (and ChannelBanner)
 import React from "react";
-import { AbsoluteFill } from "remotion";
+import { AbsoluteFill, Img, staticFile } from "remotion";
+import { ICONS } from "./icons";
 import { Background, Brackets, monoLabel } from "./components";
 import { ThemeProvider, themes } from "./theme";
 
@@ -101,7 +102,11 @@ const Big: React.FC<{ children: React.ReactNode; size?: number; style?: React.CS
 // Each thumbnail takes its words from props, so the pipeline can make one for every video.
 // `lines` is the big headline (2 or 3 lines); the last line is cyan.
 export type ThumbProps = {
-  variant: "number" | "list" | "ladder" | "curve" | "stat";
+  variant: "number" | "list" | "ladder" | "curve" | "stat" | "hero";
+  // hero: one huge picture on the right (pic: "lock" = a cracked padlock, "phone" = a scam text, "photo" = src,
+  // a licensed photo in public/), and one or two huge lines on the left (lines; the last is red, or `value` alone).
+  pic?: "lock" | "phone" | "photo";
+  src?: string;
   lines?: string[];
   value?: string; // number: the big red figure, e.g. "−19%"
   label?: string; // number: the line under it
@@ -154,7 +159,66 @@ const Headline: React.FC<{ lines: string[]; size: number }> = ({ lines, size }) 
 // Long headlines get smaller type so they still fit beside the picture.
 const headSize = (lines: string[], max: number) => Math.min(max, Math.floor(560 / (Math.max(...lines.map((l) => l.length), 1) * 0.4)));
 
-export const Thumbnail: React.FC<ThumbProps> = ({ variant, lines, value, label, tag, items, rungs }) => {
+const CrackedLock: React.FC = () => (
+  <svg width={620} height={660} viewBox="0 0 24 26" style={{ overflow: "visible" }}>
+    <defs>
+      <filter id="lockglow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="0.9" /></filter>
+      <filter id="crackglow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="0.35" /></filter>
+    </defs>
+    <g fill="none" strokeLinecap="round" strokeLinejoin="round" transform="translate(0,1)">
+      <g stroke={t.accent2} strokeWidth={1.1} opacity={0.35} filter="url(#lockglow)" dangerouslySetInnerHTML={{ __html: ICONS.lock }} />
+      <g stroke={t.accent2} strokeWidth={0.9} dangerouslySetInnerHTML={{ __html: ICONS.lock }} />
+      {/* the crack: a jagged red line through the body, with a glow */}
+      <path d="M12.6 11 L11.2 13.6 L13.1 15.2 L11.4 17.8 L12.9 19.4 L12.1 22" stroke={t.accent} strokeWidth={1.4} opacity={0.5} filter="url(#crackglow)" />
+      <path d="M12.6 11 L11.2 13.6 L13.1 15.2 L11.4 17.8 L12.9 19.4 L12.1 22" stroke={t.accent} strokeWidth={0.55} />
+      <path d="M13.1 15.2 L15.2 16.1 M11.4 17.8 L9.3 18.4" stroke={t.accent} strokeWidth={0.35} />
+    </g>
+  </svg>
+);
+
+const ScamPhone: React.FC<{ text: string }> = ({ text }) => (
+  <div style={{ position: "relative", width: 380, height: 640, borderRadius: 56, border: "4px solid rgba(232,229,222,0.35)", background: "rgba(21,23,26,0.97)",
+    boxShadow: `0 40px 100px rgba(0,0,0,0.8), 0 0 80px ${t.accent2}22`, padding: "80px 26px", transform: "rotate(6deg) scale(0.86)" }}>
+    <div style={{ background: "rgba(232,229,222,0.14)", borderRadius: "26px 26px 26px 6px", padding: "22px 24px", fontFamily: t.body, fontWeight: 600,
+      fontSize: 34, lineHeight: 1.3, color: t.text }}>{text}</div>
+    <div style={{ position: "absolute", left: 30, top: 330, transform: "rotate(-14deg)", border: `9px solid ${t.accent}`, borderRadius: 14,
+      padding: "6px 30px 0", background: "rgba(14,16,18,0.6)", boxShadow: `0 0 50px ${t.accent}66` }}>
+      <div style={{ fontFamily: t.display, fontWeight: 700, fontSize: 130, color: t.accent, letterSpacing: 6, lineHeight: 1 }}>SCAM</div>
+    </div>
+  </div>
+);
+
+export const Thumbnail: React.FC<ThumbProps> = ({ variant, lines, value, label, tag, items, rungs, pic, src }) => {
+  if (variant === "hero") {
+    // After the niche's best performers (Dec 8): one big picture, two to four huge words, nothing small.
+    const words = lines ?? [];
+    const longest = Math.max(...words.map((w) => w.length), (value ?? "").length, 1);
+    const size = Math.min(230, Math.floor(1320 / longest));
+    return (
+      <Frame>
+        <AbsoluteFill style={{ background: `radial-gradient(circle at 74% 50%, ${pic === "photo" ? "transparent" : (pic === "phone" ? "rgba(229,72,77,0.20)" : "rgba(108,196,240,0.22)")}, transparent 45%)` }} />
+        <AbsoluteFill style={{ left: "auto", right: 0, width: 640, alignItems: "center", justifyContent: "center" }}>
+          {pic === "phone" ? <ScamPhone text={label ?? "URGENT: tap to upgrade your bank's encryption"} /> : null}
+          {pic === "lock" || !pic ? <CrackedLock /> : null}
+          {pic === "photo" && src ? (
+            <AbsoluteFill style={{ clipPath: "polygon(18% 0, 100% 0, 100% 100%, 0 100%)" }}>
+              <Img src={staticFile(src)} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+              <AbsoluteFill style={{ background: "linear-gradient(90deg, rgba(14,16,18,0.55), transparent 40%)" }} />
+            </AbsoluteFill>
+          ) : null}
+        </AbsoluteFill>
+        <AbsoluteFill style={{ width: 700, justifyContent: "center", padding: "0 0 0 70px" }}>
+          {value ? <div style={{ fontFamily: t.display, fontWeight: 700, fontSize: Math.min(300, Math.floor(1100 / value.length)), lineHeight: 0.86,
+            color: t.accent, textShadow: `0 0 70px ${t.accent}77`, whiteSpace: "nowrap" }}>{value}</div> : null}
+          {words.map((w, i) => (
+            <Big key={i} size={value ? Math.min(110, size) : size}
+              style={{ whiteSpace: "nowrap", color: !value && i === words.length - 1 ? t.accent : t.text,
+                textShadow: !value && i === words.length - 1 ? `0 0 60px ${t.accent}66, 0 6px 30px rgba(0,0,0,0.8)` : undefined }}>{w}</Big>
+          ))}
+        </AbsoluteFill>
+      </Frame>
+    );
+  }
   const row = (head: React.ReactNode, pic: React.ReactNode) => (
     <Frame>
       <AbsoluteFill style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: "0 60px 0 70px", gap: 40 }}>
