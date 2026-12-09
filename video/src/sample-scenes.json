@@ -1,0 +1,20 @@
+{
+  "title": "Sample",
+  "channel": "TBD",
+  "audio": "",
+  "duration": 30,
+  "captions": [
+    { "start": 0, "end": 4, "text": "Twenty-one million people told a chatbot things they never told anyone else.",
+      "words": [{"start":0,"text":"Twenty-one"},{"start":0.6,"text":"million"},{"start":1.0,"text":"people"},{"start":1.4,"text":"told"},{"start":1.6,"text":"a"},{"start":1.7,"text":"chatbot"},{"start":2.2,"text":"things"},{"start":2.5,"text":"they"},{"start":2.7,"text":"never"},{"start":3.0,"text":"told"},{"start":3.2,"text":"anyone"},{"start":3.6,"text":"else."}] },
+    { "start": 4, "end": 10, "text": "Now those conversations are up for auction." },
+    { "start": 10, "end": 30, "text": "And the opening bid came from a company created one day before it was picked." }
+  ],
+  "chapters": [{ "start": 0, "number": 0, "title": "Opening" }, { "start": 20, "number": 1, "title": "The chain of custody" }],
+  "overlays": [
+    { "kind": "chart", "start": 4, "end": 10, "chart": { "kind": "big_number", "title": "Accounts in the sale", "labels": ["U.S. accounts with chat histories in the sale"], "values": [21000000], "source": "Connecticut Attorney General, Nov 24, 2026" } },
+    { "kind": "quote", "start": 10, "end": 16, "speaker": "Dan Rayfield", "role": "Oregon Attorney General", "text": "Those words were never meant to be sold.", "source": "Oregon DOJ, Nov 18, 2026" },
+    { "kind": "chart", "start": 16, "end": 20, "chart": { "kind": "bar", "title": "What the bidders offered", "subtitle": "Millions of dollars", "labels": ["Disney (IP license only)", "Smirks and Pangs (platform and data)"], "values": [20, 10], "value_prefix": "$", "value_suffix": "M", "highlight": 1, "source": "CNBC; PPC Land" } },
+    { "kind": "chart", "start": 22.5, "end": 27, "chart": { "kind": "timeline", "title": "Fifty days to the auction", "labels": ["Oct 12 | Bankruptcy filing", "Nov 13 | Buyer company formed", "Nov 14 | Buyer picked", "Nov 24 | 42 attorneys general object", "Dec 1 | Auction"], "values": [], "highlight": 1, "source": "Court filings; Connecticut AG" } },
+    { "kind": "demo", "start": 27, "end": 30, "text": "Scroll through a real chatbot privacy policy and highlight the 'business transfer' clause" }
+  ]
+}

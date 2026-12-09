@@ -1,0 +1,85 @@
+# Channel settings every pipeline step reads. Edit freely.
+
+name: "Exhibit Next"  # chosen by JD, Dec 3 2026 (YouTube handle @ExhibitNext)
+
+promise: "What AI is changing, and what it means for you, shown with evidence."
+
+lanes:
+  - id: ai-and-work
+    label: "AI and work"
+    description: "Which jobs and tasks AI is taking on, and what that means for people who do them."
+  - id: ai-everyday-life
+    label: "AI in everyday life"
+    description: "What changes for a normal person: health, money, school, shopping, home."
+  - id: ai-race
+    label: "The AI race"
+    description: "Who is winning between labs, chipmakers and countries, and why it matters to the viewer."
+
+# Which Claude model each step uses. Prices per million tokens read / written:
+# claude-opus-5-5 $4 / $20 (best), claude-sonnet-5-5 $2 / $10 (half price), claude-haiku-5-5 $0.10 / $0.50.
+ai:
+  model: "claude-opus-5-5"            # scripts, charts, B-roll picks
+  research_model: "claude-opus-5-5"   # topics, research, follow-ups (the most expensive steps)
+  demo_model: "claude-opus-5-5"       # the AI that takes the on-screen tests (shown by name in the video)
+
+format:
+  target_minutes: [12, 15]     # acceptable length of the finished video
+  aim_minutes: 14              # what the script step aims for
+  words_per_minute: 148        # starting guess for a new narrator (Dean measured 148 on Dec 3 2026); each voice's real pace is learned after its first narration
+                               # After each voice run the real pace is saved to runs/pace.json and used instead.
+  chapter_minutes: [2, 3]
+  narration: "AI voice"
+
+# Rules the script step must follow (from YouTube's monetization policies).
+guardrails:
+  - "Never give personalized financial, health or legal advice, and never tell viewers what to buy or sell."
+  - "Every factual claim needs a source in the research pack."
+  - "Add real analysis and an argument; never just read out news or other people's text."
+  - "Keep any quoted interview clip short and follow it with our own analysis."
+
+# Topics or framings to avoid because the reference channel (Worth Knowing) owns them.
+avoid:
+  - "Chips, fabs, data center power and hardware supply chains as the main subject"
+
+# Narration (step 4). Pick the voice after running: python -m pipeline voice-test "Name A" "Name B"
+voice:
+  name: "Justin Time"              # JD chose Justin Time on Dec 7 2026 for the passwords video (Dean voiced videos 1-2; Jake tried briefly)
+  model: "eleven_v4"              # JD asked for Eleven v4 on Dec 7 2026 (videos 1-2 used eleven_multilingual_v2). v4 has no style/speed sliders: only stability and similarity below
+  output_format: "mp3_44100_128"
+  tempo: 1.0                      # playback speed applied after recording (1.1 = 10% faster, same pitch)
+  settings:
+    stability: 0.5          # lower = more expressive, higher = steadier
+    similarity_boost: 0.75
+    style: 0
+    use_speaker_boost: true
+  test_sample: >
+    Twenty-one million people told a chatbot things they never told anyone else.
+    Their fears. Their crushes. Their worst nights.
+    Now those conversations are up for auction, and the opening bid came from a company
+    that was created one day before it was picked.
+    So here's the question. When an A.I. company goes broke, who owns what you told it?
+
+# Look of the videos (step 5). Options: casefile, newsprint, signal, midnight (the first test look).
+brand:
+  style: "evidence"   # dark case file, built from JD's references (Dec 3 2026). Others: casefile, newsprint, signal, midnight
+  intro_seconds: 3    # title card length (0 = no title card)
+  title_after_hook: true  # Dec 7 2026: the first line plays before the title card, so the video opens on the hook
+  captions: "keywords"    # Dec 7 2026: big keyword callouts and graphics instead of subtitles (full = subtitles all the way through)
+  sfx_volume: 0.35    # soft sound effects on animations (0 = off, 1 = loudest)
+  outro_seconds: 20   # "Case closed" end screen with empty spaces for YouTube's end screen boxes (0 = none)
+
+# Quiet background music under the narration (Dec 4 2026). Tracks live with the channel, not in the code.
+# A video uses the tracks in turn, starting at a different one each time. Add or remove lines to change the set.
+# Tracks that need credit carry it here; it goes into the description automatically. Remove all tracks to turn music off.
+music:
+  folder: "../Exhibit Next/Music"   # relative to the ai-channel-pipeline folder
+  level_db: -20     # how far under the video's own sound the music sits (more negative = quieter)
+  duck_db: 8        # how much further it dips while Dean is talking
+  tracks:
+    - file: "The Grey Room _ Density & Time - Singularity.mp3"
+      credit: ""    # YouTube Audio Library
+    - file: "Discovery - Scott Buckley.mp3"
+      credit: "'Discovery' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au"
+    - file: "Convergence - Scott Buckley.mp3"
+      credit: "'Convergence' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au"
+
