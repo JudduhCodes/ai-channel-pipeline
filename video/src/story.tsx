@@ -122,6 +122,17 @@ const plan = (actors: StoryActor[], steps: StoryStep[]) => {
     // Whoever is left on stage in one line sits in the middle of the screen, not up under the title.
     const on = Object.values(snap).filter((st) => st.shown);
     if (on.length && on.every((st) => st.y === on[0].y) && on[0].y !== Y) on.forEach((st) => { st.y = Y; });
+    if (on.length === 1) { on[0].x = 960; on[0].y = Y; } // a lone icon always sits in the middle
+    // Any line where two icons are still too close is re-spaced evenly across the screen, so everyone fits.
+    const lines = new Map<number, S[]>();
+    on.forEach((st) => { const k = Math.round(st.y / 50); lines.set(k, [...(lines.get(k) ?? []), st]); });
+    lines.forEach((line) => {
+      line.sort((a, b) => a.x - b.x);
+      const crowded = line.some((st, i) => i > 0 && st.x - line[i - 1].x < MIN_GAP - 1);
+      if (!crowded) return;
+      const gap = Math.min(460, 1320 / (line.length - 1));
+      line.forEach((st, i) => { st.x = 960 + (i - (line.length - 1) / 2) * gap; st.pinned = true; });
+    });
     snaps.push(snap);
   });
   return { snaps, sends };
