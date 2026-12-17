@@ -51,7 +51,7 @@ const plan = (actors: StoryActor[], steps: StoryStep[]) => {
         for (let j = i + 1; j < shown.length; j++) {
           const [ida, a] = shown[i], [idb, b] = shown[j];
           if (!a.shown || !b.shown) continue;
-          if (Math.abs(a.x - b.x) >= MIN_GAP || Math.abs(a.y - b.y) >= 150) continue;
+          if (Math.abs(a.x - b.x) >= MIN_GAP || Math.abs(a.y - b.y) >= 300) continue; // an icon plus its label is ~280 px tall
           const aMoved = movers.includes(ida), bMoved = movers.includes(idb);
           if (aMoved !== bMoved) {
             const [gone, stay] = aMoved ? [a, b] : [b, a];
@@ -62,6 +62,7 @@ const plan = (actors: StoryActor[], steps: StoryStep[]) => {
             const dir = push.x > fix.x || (push.x === fix.x && fix.x <= 960) ? 1 : -1;
             push.x = fix.x + dir * MIN_GAP;
             if (push.x < 240 || push.x > 1680) push.x = fix.x - dir * MIN_GAP;
+            push.y = fix.y; // side by side, not one stacked over the other
             push.pinned = true;
           }
           moved = true;
@@ -118,6 +119,9 @@ const plan = (actors: StoryActor[], steps: StoryStep[]) => {
     if (step.action === "merge" && !slot) into.forEach((id) => { snap[id].pinned = false; });
     layout(snap);
     separate(snap, step.action === "move" ? who : [], who);
+    // Whoever is left on stage in one line sits in the middle of the screen, not up under the title.
+    const on = Object.values(snap).filter((st) => st.shown);
+    if (on.length && on.every((st) => st.y === on[0].y) && on[0].y !== Y) on.forEach((st) => { st.y = Y; });
     snaps.push(snap);
   });
   return { snaps, sends };
