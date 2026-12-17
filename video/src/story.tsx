@@ -43,6 +43,7 @@ const plan = (actors: StoryActor[], steps: StoryStep[]) => {
   // An actor that moves onto another one is taken in by it (it fades into it and the target pulses);
   // anyone else who lands too close is pushed aside.
   const MIN_GAP = 360;
+  const pushed = new Set<S>();
   const separate = (snap: Snap, movers: string[], newcomers: string[]) => {
     for (let pass = 0; pass < 4; pass++) {
       const shown = Object.entries(snap).filter(([, st]) => st.shown);
@@ -64,6 +65,7 @@ const plan = (actors: StoryActor[], steps: StoryStep[]) => {
             if (push.x < 240 || push.x > 1680) push.x = fix.x - dir * MIN_GAP;
             push.y = fix.y; // side by side, not one stacked over the other
             push.pinned = true;
+            pushed.add(push);
           }
           moved = true;
         }
@@ -118,6 +120,7 @@ const plan = (actors: StoryActor[], steps: StoryStep[]) => {
     // Anything merged or transformed into a spot stays there; everyone else spreads evenly across the row.
     if (step.action === "merge" && !slot) into.forEach((id) => { snap[id].pinned = false; });
     layout(snap);
+    pushed.clear();
     separate(snap, step.action === "move" ? who : [], who);
     // Whoever is left on stage in one line sits in the middle of the screen, not up under the title.
     const on = Object.values(snap).filter((st) => st.shown);
@@ -129,7 +132,14 @@ const plan = (actors: StoryActor[], steps: StoryStep[]) => {
     lines.forEach((line) => {
       line.sort((a, b) => a.x - b.x);
       const crowded = line.some((st, i) => i > 0 && st.x - line[i - 1].x < MIN_GAP - 1);
-      if (!crowded) return;
+      if (!crowded) {
+        // a line someone was pushed into is re-centred, so it doesn't hang off to one side
+        if (line.length > 1 && line.some((st) => pushed.has(st))) {
+          const shift = 960 - (line[0].x + line[line.length - 1].x) / 2;
+          line.forEach((st) => { st.x += shift; });
+        }
+        return;
+      }
       const gap = Math.min(460, 1320 / (line.length - 1));
       line.forEach((st, i) => { st.x = 960 + (i - (line.length - 1) / 2) * gap; st.pinned = true; });
     });
@@ -188,7 +198,7 @@ export const StoryScene: React.FC<{ spec: SceneSpec; frames: number }> = ({ spec
           if (!a || !b) return null;
           const p = interpolate(frame, [at[sd.step], at[sd.step] + 26], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.inOut(Easing.cubic) });
           const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
-          const r = size / 2 + 14;
+          const r = size / 2 + 40;
           const x1 = a.x + (dx / len) * r, y1 = a.y + (dy / len) * r, x2 = b.x - (dx / len) * r, y2 = b.y - (dy / len) * r;
           return (
             <g key={i}>
@@ -198,20 +208,43 @@ export const StoryScene: React.FC<{ spec: SceneSpec; frames: number }> = ({ spec
           );
         })}
       </svg>
+      {/* the item travelling: it pops out of the sender's edge, flies along the path, then is taken in at the
+          receiver's edge (shrinks and fades as it enters) while a ripple shows the receiver got it.
+          JD, Dec 16: it used to appear on top of the sender and vanish on top of the receiver. */}
       {sends.map((sd, i) => {
         if (stepNow < sd.step) return null;
         const a = posAt(sd.from, sd.step), b = posAt(sd.to, sd.step);
         if (!a || !b) return null;
-        const p = interpolate(frame, [at[sd.step], at[sd.step] + 26], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.inOut(Easing.cubic) });
-        if (p >= 1) return null;
+        const f = frame - at[sd.step];
+        const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
+        const r = size / 2 + 40;
+        const x1 = a.x + (dx / len) * r, y1 = a.y + (dy / len) * r, x2 = b.x - (dx / len) * r, y2 = b.y - (dy / len) * r;
+        const pop = interpolate(f, [0, 9], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.back(1.6)) });
+        const go = interpolate(f, [6, 32], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.inOut(Easing.cubic) });
+        const inn = interpolate(f, [32, 42], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.in(Easing.cubic) });
+        const ripple = interpolate(f, [34, 58], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.cubic) });
+        if (f < 0 || ripple >= 1) return null;
+        const ex = b.x - (dx / len) * (size / 2), ey = b.y - (dy / len) * (size / 2);
+        const x = inn > 0 ? lerp(x2, ex, inn) : lerp(x1, x2, go), y = inn > 0 ? lerp(y2, ey, inn) : lerp(y1, y2, go);
+        const sc = pop * (1 - inn * 0.85);
         return (
-          <div key={i} style={{ position: "absolute", left: lerp(a.x, b.x, p) - 34, top: lerp(a.y, b.y, p) - 34, width: 68, height: 68, borderRadius: 34,
-            background: "rgba(14,16,18,0.9)", border: `2px solid ${t.accent2}`, display: "flex", alignItems: "center", justifyContent: "center",
-            boxShadow: `0 0 24px ${t.accent2}88` }}>
-            <Icon name={sd.icon ?? "document"} size={36} color={t.accent2} />
-          </div>
+          <React.Fragment key={i}>
+            {inn < 1 ? (
+              <div style={{ position: "absolute", left: x - 34, top: y - 34, width: 68, height: 68, borderRadius: 34, opacity: Math.min(pop, 1 - inn),
+                transform: `scale(${sc})`, background: "rgba(14,16,18,0.92)", border: `2px solid ${t.accent2}`, display: "flex",
+                alignItems: "center", justifyContent: "center", boxShadow: `0 0 24px ${t.accent2}88` }}>
+                <Icon name={sd.icon ?? "document"} size={36} color={t.accent2} />
+              </div>
+            ) : null}
+            {ripple > 0 ? (
+              <div style={{ position: "absolute", left: b.x - size / 2 - 50 * ripple, top: b.y - size / 2 - 50 * ripple,
+                width: size + 100 * ripple, height: size + 100 * ripple, borderRadius: size * 2, border: `3px solid ${t.accent2}`,
+                opacity: 1 - ripple, boxShadow: `0 0 28px ${t.accent2}aa, inset 0 0 18px ${t.accent2}55` }} />
+            ) : null}
+          </React.Fragment>
         );
       })}
+      {sends.map((sd, i) => <Sfx key={`in${i}`} name="blip" at={at[sd.step] + 34} volume={0.22} />)}
 
       {actors.map((actor) => {
         const st = stateOf(actor.id);
