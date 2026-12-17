@@ -232,7 +232,8 @@ export const StoryScene: React.FC<{ spec: SceneSpec; frames: number }> = ({ spec
           const pts = Array.from({ length: 25 }, (_, j) => rt.pt((j / 24) * p));
           return (
             <path key={i} d={pts.map(([x, y], j) => `${j ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ")} fill="none" stroke={t.accent2}
-              strokeWidth={2.5} strokeDasharray="8 8" strokeDashoffset={-frame * 0.8} opacity={p >= 1 ? 0.55 : 0.9} />
+              strokeWidth={2.5} strokeDasharray="8 8" strokeDashoffset={-frame * 0.8}
+              opacity={(p >= 1 ? 0.55 : 0.9) * (stepNow > sd.step ? interpolate(frame, [at[stepNow], at[stepNow] + 14], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) : 1)} />
           );
         })}
       </svg>
