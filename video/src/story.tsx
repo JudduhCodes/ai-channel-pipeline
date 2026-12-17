@@ -132,6 +132,14 @@ const plan = (actors: StoryActor[], steps: StoryStep[]) => {
     lines.forEach((line) => {
       line.sort((a, b) => a.x - b.x);
       const crowded = line.some((st, i) => i > 0 && st.x - line[i - 1].x < MIN_GAP - 1);
+      const gaps = line.slice(1).map((st, i) => st.x - line[i].x);
+      const uneven = gaps.length >= 2 && Math.max(...gaps) > 1.35 * Math.min(...gaps);
+      if (!crowded && uneven) {
+        // three or more on one line are spaced evenly (JD's "Who is watching?" had two bunched left, one far right)
+        const gap = Math.min(460, 1320 / (line.length - 1));
+        line.forEach((st, i) => { st.x = 960 + (i - (line.length - 1) / 2) * gap; });
+        return;
+      }
       if (!crowded) {
         // a line someone was pushed into is re-centred, so it doesn't hang off to one side
         if (line.length > 1 && line.some((st) => pushed.has(st))) {
@@ -178,6 +186,30 @@ export const StoryScene: React.FC<{ spec: SceneSpec; frames: number }> = ({ spec
       red: p > 0.5 ? b.red : a.red, crack: p > 0.3 ? b.crack : a.crack, badge: p > 0.5 ? b.badge : a.badge };
   };
   const posAt = (id: string, k: number) => snaps[k + 1][id];
+  // The path a sent item takes, from the sender's edge to the receiver's edge. If another icon stands in the
+  // way, the path arcs over it instead of running through it (JD, Dec 16: "Disney took the team").
+  const route = (from: string, to: string, k: number) => {
+    const a = posAt(from, k), b = posAt(to, k);
+    if (!a || !b) return null;
+    const r = size / 2 + 40;
+    const blocked = Object.entries(snaps[k + 1]).some(([id, st]) => {
+      if (id === from || id === to || !st.shown) return false;
+      const vx = b.x - a.x, vy = b.y - a.y, l2 = vx * vx + vy * vy || 1;
+      const u = ((st.x - a.x) * vx + (st.y - a.y) * vy) / l2;
+      if (u <= 0.05 || u >= 0.95) return false;
+      return Math.hypot(a.x + u * vx - st.x, a.y + u * vy - st.y) < size * 0.9;
+    });
+    const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2 - (blocked ? size * 1.6 : 0);
+    const dir = (px: number, py: number, qx: number, qy: number) => { const l = Math.hypot(qx - px, qy - py) || 1; return [(qx - px) / l, (qy - py) / l]; };
+    const [ux, uy] = blocked ? dir(a.x, a.y, cx, cy) : dir(a.x, a.y, b.x, b.y);
+    const [wx, wy] = blocked ? dir(b.x, b.y, cx, cy) : dir(b.x, b.y, a.x, a.y);
+    const x1 = a.x + ux * r, y1 = a.y + uy * r, x2 = b.x + wx * r, y2 = b.y + wy * r;
+    const pt = (u: number): [number, number] => blocked
+      ? [(1 - u) ** 2 * x1 + 2 * (1 - u) * u * cx + u * u * x2, (1 - u) ** 2 * y1 + 2 * (1 - u) * u * cy + u * u * y2]
+      : [lerp(x1, x2, u), lerp(y1, y2, u)];
+    const edge: [number, number] = [b.x + wx * (size / 2), b.y + wy * (size / 2)];
+    return { a, b, pt, edge };
+  };
 
   return (
     <AbsoluteFill>
@@ -194,17 +226,13 @@ export const StoryScene: React.FC<{ spec: SceneSpec; frames: number }> = ({ spec
       <svg width={1920} height={1080} style={{ position: "absolute", inset: 0 }}>
         {sends.map((sd, i) => {
           if (stepNow < sd.step) return null;
-          const a = posAt(sd.from, sd.step), b = posAt(sd.to, sd.step);
-          if (!a || !b) return null;
+          const rt = route(sd.from, sd.to, sd.step);
+          if (!rt) return null;
           const p = interpolate(frame, [at[sd.step], at[sd.step] + 26], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.inOut(Easing.cubic) });
-          const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
-          const r = size / 2 + 40;
-          const x1 = a.x + (dx / len) * r, y1 = a.y + (dy / len) * r, x2 = b.x - (dx / len) * r, y2 = b.y - (dy / len) * r;
+          const pts = Array.from({ length: 25 }, (_, j) => rt.pt((j / 24) * p));
           return (
-            <g key={i}>
-              <line x1={x1} y1={y1} x2={lerp(x1, x2, p)} y2={lerp(y1, y2, p)} stroke={t.accent2} strokeWidth={2.5} strokeDasharray="8 8"
-                strokeDashoffset={-frame * 0.8} opacity={p >= 1 ? 0.55 : 0.9} />
-            </g>
+            <path key={i} d={pts.map(([x, y], j) => `${j ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ")} fill="none" stroke={t.accent2}
+              strokeWidth={2.5} strokeDasharray="8 8" strokeDashoffset={-frame * 0.8} opacity={p >= 1 ? 0.55 : 0.9} />
           );
         })}
       </svg>
@@ -213,19 +241,17 @@ export const StoryScene: React.FC<{ spec: SceneSpec; frames: number }> = ({ spec
           JD, Dec 16: it used to appear on top of the sender and vanish on top of the receiver. */}
       {sends.map((sd, i) => {
         if (stepNow < sd.step) return null;
-        const a = posAt(sd.from, sd.step), b = posAt(sd.to, sd.step);
-        if (!a || !b) return null;
+        const rt = route(sd.from, sd.to, sd.step);
+        if (!rt) return null;
+        const b = rt.b;
         const f = frame - at[sd.step];
-        const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
-        const r = size / 2 + 40;
-        const x1 = a.x + (dx / len) * r, y1 = a.y + (dy / len) * r, x2 = b.x - (dx / len) * r, y2 = b.y - (dy / len) * r;
         const pop = interpolate(f, [0, 9], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.back(1.6)) });
         const go = interpolate(f, [6, 32], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.inOut(Easing.cubic) });
         const inn = interpolate(f, [32, 42], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.in(Easing.cubic) });
         const ripple = interpolate(f, [34, 58], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.cubic) });
         if (f < 0 || ripple >= 1) return null;
-        const ex = b.x - (dx / len) * (size / 2), ey = b.y - (dy / len) * (size / 2);
-        const x = inn > 0 ? lerp(x2, ex, inn) : lerp(x1, x2, go), y = inn > 0 ? lerp(y2, ey, inn) : lerp(y1, y2, go);
+        const [ex2, ey2] = rt.pt(1);
+        const [x, y] = inn > 0 ? [lerp(ex2, rt.edge[0], inn), lerp(ey2, rt.edge[1], inn)] : rt.pt(go);
         const sc = pop * (1 - inn * 0.85);
         return (
           <React.Fragment key={i}>
