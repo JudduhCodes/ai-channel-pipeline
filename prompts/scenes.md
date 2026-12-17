@@ -20,6 +20,7 @@ Scene types:
   Two to six steps. The first step is usually "enter". At most one red moment (crack, or a mark with "x" or "warning"). title is an optional short line above the stage; leave items empty.
 
 Rules:
+- Fill in every field of every scene. Use "" for text that doesn't apply, [] for empty lists, and -1 for total, lit or highlight when they don't apply. sep is "none" unless the type uses it.
 - Numbers (total, lit, any number in a title, caption or note) must come from the research pack below. Never invent or estimate one. If the pack has no number for a grid or people request, use "icons" or "stamp" instead.
 - Words are short and plain. title under 30 characters, labels one to three words, notes and captions short. No jargon a 13-year-old wouldn't know.
 - icon must be one of these names, exactly: {icons}

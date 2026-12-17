@@ -86,8 +86,65 @@ class Scene(BaseModel):
     times: list[Optional[float]] = []
 
 
+class _ItemOut(BaseModel):
+    icon: str
+    label: str
+    note: str
+
+
+class _ActorOut(BaseModel):
+    id: str
+    icon: str
+    label: str
+    note: str
+
+
+class _StepOut(BaseModel):
+    action: str
+    actors: list[str]
+    into: list[str]
+    to: str
+    badge: str
+    text: str
+    cue: str
+
+
+class _SceneOut(BaseModel):
+    """What the model fills in: every field required and plain (no unions or defaults), because the API refuses
+    structured-output schemas with many optional fields ("Schema is too complex", Dec 16 2026)."""
+    type: str
+    title: str
+    caption: str
+    items: list[_ItemOut]
+    total: int
+    lit: int
+    highlight: int
+    mark: str
+    sep: str
+    source: str
+    actors: list[_ActorOut]
+    steps: list[_StepOut]
+
+
 class SceneSet(BaseModel):
-    scenes: list[Scene]
+    scenes: list[_SceneOut]
+
+
+_SCENE_TYPES = {"grid", "people", "flow", "icons", "stamp", "shift", "anatomy", "message", "redacted", "story"}
+_ACTIONS = {"enter", "move", "merge", "split", "send", "transform", "crack", "mark", "grow", "count", "exit"}
+
+
+def _scene_from(o: _SceneOut) -> Scene:
+    return Scene(
+        type=o.type if o.type in _SCENE_TYPES else "icons",
+        title=o.title, caption=o.caption,
+        items=[SceneItem(**i.model_dump()) for i in o.items],
+        total=o.total if o.total > 0 else None, lit=o.lit if o.lit >= 0 and o.total > 0 else None,
+        highlight=o.highlight if o.highlight >= 0 else None, mark=o.mark or None,
+        sep=o.sep if o.sep in ("arrow", "vs", "plus", "none") else "none", source=o.source,
+        actors=[StoryActor(**a.model_dump()) for a in o.actors],
+        steps=[StoryStep(**st.model_dump()) for st in o.steps if st.action in _ACTIONS],
+    )
 
 
 SCENE_SECONDS = {"grid": 6.0, "people": 5.5, "flow": 6.5, "icons": 5.5, "stamp": 3.2,
@@ -117,7 +174,7 @@ def _build_scenes(run: Path, requests: list[str], research: str) -> list[Scene]:
     for k in range(0, len(requests), SCENE_BATCH):  # 60-90 scenes a video: build them in batches so none get cut off
         part = requests[k:k + SCENE_BATCH]
         request = "\n".join(f"{i + 1}. {r}" for i, r in enumerate(part))
-        got = llm.extract(SceneSet, system, f"Scene requests:\n{request}").scenes
+        got = [_scene_from(o) for o in llm.extract(SceneSet, system, f"Scene requests:\n{request}").scenes]
         scenes += (got + [Scene(type="stamp", title=r[:24]) for r in part[len(got):]])[:len(part)]
     for s in scenes:  # an icon we don't have would draw as a question mark
         for it in s.items:
