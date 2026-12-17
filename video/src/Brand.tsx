@@ -108,6 +108,7 @@ export type ThumbProps = {
   pic?: "lock" | "phone" | "photo";
   src?: string;
   lines?: string[];
+  stamp?: string; // hero phone: the red stamp over the message (default SCAM)
   value?: string; // number: the big red figure, e.g. "−19%"
   label?: string; // number: the line under it
   tag?: string; // the window's title bar
@@ -176,19 +177,19 @@ const CrackedLock: React.FC = () => (
   </svg>
 );
 
-const ScamPhone: React.FC<{ text: string }> = ({ text }) => (
+const ScamPhone: React.FC<{ text: string; stamp?: string }> = ({ text, stamp = "SCAM" }) => (
   <div style={{ position: "relative", width: 380, height: 640, borderRadius: 56, border: "4px solid rgba(232,229,222,0.35)", background: "rgba(21,23,26,0.97)",
     boxShadow: `0 40px 100px rgba(0,0,0,0.8), 0 0 80px ${t.accent2}22`, padding: "80px 26px", transform: "rotate(6deg) scale(0.86)" }}>
     <div style={{ background: "rgba(232,229,222,0.14)", borderRadius: "26px 26px 26px 6px", padding: "22px 24px", fontFamily: t.body, fontWeight: 600,
       fontSize: 34, lineHeight: 1.3, color: t.text }}>{text}</div>
     <div style={{ position: "absolute", left: 30, top: 330, transform: "rotate(-14deg)", border: `9px solid ${t.accent}`, borderRadius: 14,
       padding: "6px 30px 0", background: "rgba(14,16,18,0.6)", boxShadow: `0 0 50px ${t.accent}66` }}>
-      <div style={{ fontFamily: t.display, fontWeight: 700, fontSize: 130, color: t.accent, letterSpacing: 6, lineHeight: 1 }}>SCAM</div>
+      <div style={{ fontFamily: t.display, fontWeight: 700, fontSize: 130, color: t.accent, letterSpacing: 6, lineHeight: 1 }}>{stamp}</div>
     </div>
   </div>
 );
 
-export const Thumbnail: React.FC<ThumbProps> = ({ variant, lines, value, label, tag, items, rungs, pic, src }) => {
+export const Thumbnail: React.FC<ThumbProps> = ({ variant, lines, value, label, tag, items, rungs, pic, src, stamp }) => {
   if (variant === "hero") {
     // After the niche's best performers (Dec 8): one big picture, two to four huge words, nothing small.
     const words = lines ?? [];
@@ -198,7 +199,7 @@ export const Thumbnail: React.FC<ThumbProps> = ({ variant, lines, value, label, 
       <Frame>
         <AbsoluteFill style={{ background: `radial-gradient(circle at 74% 50%, ${pic === "photo" ? "transparent" : (pic === "phone" ? "rgba(229,72,77,0.20)" : "rgba(108,196,240,0.22)")}, transparent 45%)` }} />
         <AbsoluteFill style={{ left: "auto", right: 0, width: 640, alignItems: "center", justifyContent: "center" }}>
-          {pic === "phone" ? <ScamPhone text={label ?? "URGENT: tap to upgrade your bank's encryption"} /> : null}
+          {pic === "phone" ? <ScamPhone text={label ?? "URGENT: tap to upgrade your bank's encryption"} stamp={stamp} /> : null}
           {pic === "lock" || !pic ? <CrackedLock /> : null}
           {pic === "photo" && src ? (
             <AbsoluteFill style={{ clipPath: "polygon(18% 0, 100% 0, 100% 100%, 0 100%)" }}>
@@ -231,8 +232,11 @@ export const Thumbnail: React.FC<ThumbProps> = ({ variant, lines, value, label, 
     return row(<Headline lines={l} size={headSize(l, 140)} />,
       <Win tag={tag ?? "stanford · aug 2026"} style={{ width: 560, flexShrink: 0, transform: "rotate(2deg)" }}>
         <div style={{ padding: "26px 30px 30px", textAlign: "center" }}>
-          <div style={{ fontFamily: t.display, fontWeight: 700, fontSize: (value ?? "−19%").length > 5 ? 170 : 230, lineHeight: 0.95, color: t.accent,
-            textShadow: `0 0 50px ${t.accent}77`, whiteSpace: "nowrap" }}>{value ?? "−19%"}</div>
+          {/* A long figure ("21 MILLION") goes on two lines, each sized to fit the window (JD, Dec 17: it was cut off). */}
+          {(value ?? "−19%").split(" ").map((part, i) => (
+            <div key={i} style={{ fontFamily: t.display, fontWeight: 700, fontSize: Math.min(230, Math.floor(480 / (part.length * 0.5))), lineHeight: 0.92,
+              color: t.accent, textShadow: `0 0 50px ${t.accent}77`, whiteSpace: "nowrap" }}>{part}</div>
+          ))}
           <div style={{ ...monoLabel(t, 20, "rgba(232,229,222,0.7)"), marginTop: 10 }}>{label ?? "young workers, ai-exposed jobs"}</div>
         </div>
       </Win>);
