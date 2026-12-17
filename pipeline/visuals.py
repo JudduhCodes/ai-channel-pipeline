@@ -438,8 +438,8 @@ def _story_times(spec: dict, m: dict, start: float) -> float:
             times.append(None)
             continue
         t = max(0.0, words[hit][1] - start)
-        if t < last:
-            t = last + 0.4
+        if times and any(x is not None for x in times) and t < last + 0.6:
+            t = last + 0.6  # two steps never land at the same moment: each one gets time to be seen
         times.append(round(t, 3))
         last, pos = t, hit + len(cue)
     # Steps without a cue word fall between their neighbours (or 1.2 s apart).

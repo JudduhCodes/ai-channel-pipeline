@@ -39,6 +39,37 @@ const plan = (actors: StoryActor[], steps: StoryStep[]) => {
     const gap = n <= 1 ? 0 : Math.min(460, 1320 / (n - 1));
     row.forEach(([, st], i) => { st.x = 960 + (i - (n - 1) / 2) * gap; st.y = Y; });
   };
+  // Two icons must never sit on top of each other (JD, Dec 16: "auction" and "chats" overlapped into one blur).
+  // An actor that moves onto another one is taken in by it (it fades into it and the target pulses);
+  // anyone else who lands too close is pushed aside.
+  const MIN_GAP = 360;
+  const separate = (snap: Snap, movers: string[], newcomers: string[]) => {
+    for (let pass = 0; pass < 4; pass++) {
+      const shown = Object.entries(snap).filter(([, st]) => st.shown);
+      let moved = false;
+      for (let i = 0; i < shown.length; i++) {
+        for (let j = i + 1; j < shown.length; j++) {
+          const [ida, a] = shown[i], [idb, b] = shown[j];
+          if (!a.shown || !b.shown) continue;
+          if (Math.abs(a.x - b.x) >= MIN_GAP || Math.abs(a.y - b.y) >= 150) continue;
+          const aMoved = movers.includes(ida), bMoved = movers.includes(idb);
+          if (aMoved !== bMoved) {
+            const [gone, stay] = aMoved ? [a, b] : [b, a];
+            Object.assign(gone, { x: stay.x, y: stay.y, o: 0, s: 0.5, shown: false });
+            stay.s = Math.max(stay.s, 1.12);
+          } else {
+            const [fix, push] = newcomers.includes(ida) && !newcomers.includes(idb) ? [b, a] : [a, b];
+            const dir = push.x > fix.x || (push.x === fix.x && fix.x <= 960) ? 1 : -1;
+            push.x = fix.x + dir * MIN_GAP;
+            if (push.x < 240 || push.x > 1680) push.x = fix.x - dir * MIN_GAP;
+            push.pinned = true;
+          }
+          moved = true;
+        }
+      }
+      if (!moved) break;
+    }
+  };
   const show = (st: S, delay = 0) => { if (!st.shown) st.order = ++order; st.shown = true; st.o = 1; st.s = 1; st.delay = delay; };
   steps.forEach((step, k) => {
     const prev = snaps[snaps.length - 1];
@@ -86,6 +117,7 @@ const plan = (actors: StoryActor[], steps: StoryStep[]) => {
     // Anything merged or transformed into a spot stays there; everyone else spreads evenly across the row.
     if (step.action === "merge" && !slot) into.forEach((id) => { snap[id].pinned = false; });
     layout(snap);
+    separate(snap, step.action === "move" ? who : [], who);
     snaps.push(snap);
   });
   return { snaps, sends };
